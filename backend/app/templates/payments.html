@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4"><h1 class="text-2xl font-semibold">Vendor Payments</h1>
+  <form method="get" action="/payments" class="ml-auto flex gap-2 text-sm">
+    <select name="courier_id" class="border rounded px-2 py-1.5"><option value="">All couriers</option>{% for id, c in couriers.items() %}<option value="{{ id }}" {% if courier_id == id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    <select name="status" class="border rounded px-2 py-1.5"><option value="">Any status</option>{% for s in ["pending","partial","paid"] %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <button class="bg-white border rounded px-3 py-1.5">Filter</button></form>
+  <a href="/payments/new" class="text-sm bg-slate-900 text-white rounded px-3 py-1.5">+ invoice</a>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+  {% for k, v in [("Invoiced", summary.invoiced), ("Credit notes", summary.credit_notes), ("Paid", summary.paid), ("Outstanding", summary.outstanding)] %}
+  <div class="bg-white rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase text-slate-500">{{ k }}</div><div class="text-xl font-semibold">{{ v|inr(0) }}</div></div>
+  {% endfor %}
+</div>
+<div class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">Courier</th><th class="text-left px-2 py-2">Invoice</th><th class="text-left px-2 py-2">Date</th><th class="text-left px-2 py-2">Period</th><th class="text-right px-2 py-2">Invoice</th><th class="text-right px-2 py-2">Disputed</th><th class="text-right px-2 py-2">Credit note</th><th class="text-right px-2 py-2">Paid</th><th class="text-right px-2 py-2">Payable</th><th class="text-left px-2 py-2">Status</th><th class="text-left px-2 py-2">Run</th><th></th></tr></thead>
+    <tbody>{% for p in items %}<tr class="border-t"><td class="px-4 py-1.5">{{ couriers[p.courier_id].name if p.courier_id in couriers else p.courier_id }}</td><td class="px-2 py-1.5">{{ p.invoice_no }}</td><td class="px-2 py-1.5">{{ p.invoice_date|dt }}</td><td class="px-2 py-1.5">{{ p.period or '' }}</td><td class="px-2 py-1.5 text-right">{{ p.invoice_amount|inr }}</td><td class="px-2 py-1.5 text-right">{{ p.disputed_amount|inr }}</td><td class="px-2 py-1.5 text-right">{{ p.credit_note_amount|inr }}</td><td class="px-2 py-1.5 text-right">{{ p.paid_amount|inr }}</td><td class="px-2 py-1.5 text-right font-medium">{{ p.payable_amount|inr }}</td><td class="px-2 py-1.5">{{ p.status|badge }}</td><td class="px-2 py-1.5">{% if p.run_id %}<a class="text-indigo-700" href="/results?run_id={{ p.run_id }}">#{{ p.run_id }}</a>{% endif %}</td><td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/payments/{{ p.id }}">edit</a></td></tr>{% else %}<tr><td colspan="12" class="px-4 py-6 text-center text-slate-500">No invoices recorded.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4"><h1 class="text-2xl font-semibold">Couriers</h1><a href="/couriers/new" class="ml-auto text-sm bg-slate-900 text-white rounded px-3 py-1.5">+ new courier</a></div>
+<div class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">Courier</th><th class="text-left px-2 py-2">Detection (required headers)</th><th class="text-left px-2 py-2">Weight unit / basis</th><th class="text-left px-2 py-2">Zone scheme</th><th class="text-left px-2 py-2">Rate cards</th><th class="text-left px-2 py-2">Email</th><th class="text-left px-2 py-2">Active</th><th></th></tr></thead>
+    <tbody>
+    {% for c in couriers %}
+      <tr class="border-t align-top">
+        <td class="px-4 py-1.5"><div class="font-medium">{{ c.name }}</div><div class="text-xs text-slate-500">{{ c.code }}</div></td>
+        <td class="px-2 py-1.5 text-xs">{{ c.detection_signature.get('required_headers', [])|join(' + ') }}{% if c.detection_signature.get('text_keywords') %}<div class="text-slate-500">text: {{ c.detection_signature.text_keywords|join(', ') }}</div>{% endif %}</td>
+        <td class="px-2 py-1.5 text-xs">{{ c.unit_config.get('weight_unit', 'auto') }} · {{ c.unit_config.get('compare_basis', 'total') }}{% if c.unit_config.get('passthrough_fields') %}<div class="text-slate-500">passthrough {{ c.unit_config.passthrough_fields|join(', ') }}</div>{% endif %}</td>
+        <td class="px-2 py-1.5 text-xs">{% if c.unit_config.get('zone_rules') %}courier-specific ({{ c.unit_config.zone_rules|length }} rules){% else %}canonical{% endif %}{% if c.unit_config.get('zone_map') %}<div class="text-slate-500">map: {{ c.unit_config.zone_map.keys()|join(', ') }}</div>{% endif %}</td>
+        <td class="px-2 py-1.5 text-xs">{% for rc in c.rate_cards if rc.is_active %}<div>{{ rc.name }} {% if rc.is_verified %}{{ "VERIFIED"|badge("bg-green-100 text-green-800") }}{% else %}{{ "PROVISIONAL"|badge("bg-orange-100 text-orange-900") }}{% endif %}</div>{% else %}<span class="text-red-700">none</span>{% endfor %}</td>
+        <td class="px-2 py-1.5 text-xs">{% if c.email_config and c.email_config.is_enabled %}{{ c.email_config.to_addresses|join(', ') }}{% else %}<span class="text-slate-400">off</span>{% endif %}</td>
+        <td class="px-2 py-1.5">{% if c.is_active %}{{ "yes"|badge("bg-green-100 text-green-800") }}{% else %}{{ "no"|badge }}{% endif %}</td>
+        <td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/couriers/{{ c.id }}">edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="mt-3 text-xs text-slate-500">Test detection and mapping on a file without touching the database: <code>python scripts/dry_run_normalize.py &lt;file&gt;</code>.</p>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Courier Emails</h1>
+  {% if settings.email_sending_enabled %}{{ "EMAIL SENDING ENABLED"|badge("bg-green-100 text-green-800 border border-green-300") }}{% else %}{{ "kill-switch: EMAIL_SENDING_ENABLED=false — nothing can be sent"|badge("bg-slate-200 text-slate-800") }}{% endif %}
+  {% if sched.enabled %}{{ "scheduled sending ON"|badge("bg-amber-100 text-amber-900") }}{% else %}{{ "scheduled sending off"|badge("bg-slate-100 text-slate-700") }}{% endif %}
+  <div class="ml-auto flex gap-2 text-sm">
+    <a href="/emails/review" class="bg-slate-900 text-white rounded px-3 py-1.5">Review &amp; send</a>
+    <a href="/emails/schedule" class="border rounded px-3 py-1.5 bg-white">Schedule</a>
+    <a href="/emails/history" class="border rounded px-3 py-1.5 bg-white">Sent history</a>
+  </div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <section class="lg:col-span-2 bg-white rounded-lg border border-slate-200">
+    <div class="px-4 py-3 border-b font-medium">Per-courier configuration</div>
+    <table class="w-full text-sm">
+      <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">Courier</th><th class="text-left px-2 py-2">Contact</th><th class="text-left px-2 py-2">To</th><th class="text-left px-2 py-2">Cc</th><th class="text-left px-2 py-2">Enabled</th><th class="text-left px-2 py-2">Sent</th><th></th></tr></thead>
+      <tbody>
+      {% for c in couriers %}{% set cfg = c.email_config %}
+        <tr class="border-t align-top">
+          <td class="px-4 py-1.5 font-medium">{{ c.name }}</td>
+          <td class="px-2 py-1.5">{{ cfg.contact_name if cfg else '' }}</td>
+          <td class="px-2 py-1.5 text-xs">{{ cfg.to_addresses|join(', ') if cfg else '—' }}</td>
+          <td class="px-2 py-1.5 text-xs">{{ cfg.cc_addresses|join(', ') if cfg else '' }}</td>
+          <td class="px-2 py-1.5">{% if cfg and cfg.is_enabled %}{{ "yes"|badge("bg-green-100 text-green-800") }}{% else %}{{ "no"|badge }}{% endif %}</td>
+          <td class="px-2 py-1.5 text-xs">{% if c.code in last %}{{ last[c.code][0] }} · last {{ last[c.code][1]|dt }}{% else %}never{% endif %}</td>
+          <td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/emails/config/{{ c.id }}">edit</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="bg-white rounded-lg border border-slate-200 p-4 text-sm space-y-2">
+    <div class="font-medium">Runs awaiting dispute emails</div>
+    {% for r in runs %}<div class="flex items-center gap-2"><a class="text-indigo-700 hover:underline" href="/emails/review?run_id={{ r.id }}">#{{ r.id }} {{ r.period }}</a> {{ r.status|badge }} {% if r.is_test_data %}{{ "TEST DATA"|badge("bg-fuchsia-100 text-fuchsia-900") }}{% endif %}<span class="ml-auto text-xs text-slate-500">{{ r.weight_disputes + r.rate_disputes }} disputes</span></div>{% else %}<div class="text-slate-500">None.</div>{% endfor %}
+    <div class="pt-3 text-xs text-slate-500">Emails are never sent without an explicit confirmation on the Review &amp; send page, or an explicitly enabled schedule. Runs with synthetic (test) bookings are never sent for real.</div>
+  </section>
+</div>
+{% endblock %}

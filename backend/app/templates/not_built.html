@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "partials/ui.html" as ui %}
+{% block content %}
+{{ ui.page_header(title, what) }}
+<div class="bg-white rounded-lg border border-slate-200 p-8 max-w-2xl">
+  <div class="flex items-start gap-4">
+    <span class="grid place-items-center w-10 h-10 rounded-full bg-slate-100 text-slate-500 shrink-0"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></span>
+    <div>
+      <h2 class="font-semibold text-slate-900">Not built yet</h2>
+      <p class="text-[13px] text-slate-600 mt-1">This section has no data and shows no figures until it is built and approved. It needs:</p>
+      <ul class="mt-2 text-[13px] text-slate-700 list-disc pl-5 space-y-1">{% for n in needs %}<li>{{ n }}</li>{% endfor %}</ul>
+      <a href="/extract" class="inline-block mt-4 text-[13px] text-blue-700 hover:underline">Go to Extract Invoices →</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

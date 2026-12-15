@@ -1,0 +1,31 @@
+<div {% if not prog.done %}hx-get="/upload/runs/{{ run.id }}/progress" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <div class="my-4">
+    <div class="flex justify-between text-sm mb-1"><span>{{ prog.msg }}</span><span>{{ prog.pct }}%</span></div>
+    <div class="h-3 bg-slate-200 rounded"><div class="h-3 rounded {% if prog.error %}bg-red-500{% elif prog.done %}bg-green-500{% else %}bg-indigo-500{% endif %}" style="width: {{ prog.pct }}%"></div></div>
+  </div>
+  <table class="w-full text-sm bg-white rounded-lg shadow-sm border border-slate-200">
+    <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">File</th><th class="text-left px-2 py-2">Status</th><th class="text-right px-2 py-2">Sheets</th><th class="text-right px-2 py-2">Rows</th><th class="text-left px-2 py-2">Couriers</th><th class="text-left px-2 py-2">Outcome</th></tr></thead>
+    <tbody>
+    {% for u in uploads %}
+      <tr class="border-t align-top">
+        <td class="px-4 py-1.5">{{ u.filename }} {% if u.duplicate_of_id %}{{ "duplicate file"|badge("bg-red-100 text-red-800") }}{% endif %}</td>
+        <td class="px-2 py-1.5">{{ u.status|badge }}</td>
+        <td class="px-2 py-1.5 text-right">{{ u.sheets_parsed }}</td>
+        <td class="px-2 py-1.5 text-right">{{ "{:,}".format(u.row_count) }}</td>
+        <td class="px-2 py-1.5 text-xs">{% for c, n in u.couriers_detected.items() %}<span class="inline-block mr-1 px-1.5 rounded bg-slate-100">{{ c }}: {{ n }}</span>{% endfor %}</td>
+        <td class="px-2 py-1.5 text-xs text-slate-600">{{ u.error or u.outcome or '' }}
+          {% for sh in u.meta.get('sheets', []) %}{% for g in sh.get('groups', []) %}{% if g.warnings %}<div class="text-amber-700">{{ sh.sheet }}: {{ g.warnings|join('; ') }}</div>{% endif %}{% endfor %}{% if sh.get('error') %}<div class="text-red-700">{{ sh.sheet }}: {{ sh.error }}</div>{% endif %}{% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if prog.done and not prog.error %}
+    <div class="mt-4 flex items-center gap-4 text-sm">
+      <a href="/results?run_id={{ run.id }}" class="bg-slate-900 text-white rounded px-4 py-2">View results →</a>
+      <span>{{ "{:,}".format(run.total_rows) }} rows · overbilled {{ run.total_overbilled|inr }} · {{ run.weight_disputes }} weight / {{ run.rate_disputes }} rate disputes · {{ run.unmatched_rows }} without booking</span>
+      {% if run.is_test_data %}{{ "TEST DATA: synthetic bookings"|badge("bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300") }}{% endif %}
+      {% if run.provisional_rows %}{{ "PROVISIONAL rates"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}
+    </div>
+  {% elif prog.error %}<div class="mt-4 text-sm text-red-700">{{ prog.msg }}</div>{% endif %}
+</div>

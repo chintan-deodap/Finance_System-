@@ -1,0 +1,4 @@
+waybill_num,client,pickup_date,package_type,cod_amount,status,charged_weight,zone,charge_DL,charge_RTO,charge_COD,charge_DPH,charge_PEAK,IGST,CGST,SGST/UGST,gross_amount,total_amount,destination_pin,order_id
+SAMPLEDLV0001,SAMPLE SURFACE,2026-11-03,Pre-paid,0,Delivered,480,D1,31.0,0.0,0.0,0.0,0.0,0.0,2.79,2.79,31.0,36.58,411001,ORDER-2001
+SAMPLEDLV0002,SAMPLE SURFACE,2026-11-04,COD,799,Delivered,950,B,58.0,0.0,35.0,0.0,0.0,0.0,8.37,8.37,93.0,109.74,380001,ORDER-2002
+SAMPLEDLV0003,SAMPLE SURFACE,2026-11-05,Pre-paid,0,RTO,500,D2,31.0,31.0,0.0,0.0,0.0,0.0,5.58,5.58,62.0,73.16,524409,ORDER-2003

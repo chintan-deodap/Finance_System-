@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Dispute #{{ d.id }}</h1>
+  <span class="text-slate-500">{{ d.courier_code }} · <span class="font-mono">{{ d.awb }}</span> · {{ d.leg }} · run <a class="text-indigo-700 hover:underline" href="/results?run_id={{ d.run_id }}&q={{ d.awb }}">#{{ d.run_id }}</a></span>
+  {{ d.status|badge }} {{ d.dispute_type|badge("bg-rose-100 text-rose-800") }}
+  {% if d.is_provisional %}{{ "PROVISIONAL: unverified rate card"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}
+  <a href="/disputes" class="ml-auto text-sm text-indigo-700 hover:underline">← register</a>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <form method="post" action="/disputes/{{ d.id }}" class="bg-white rounded-lg border border-slate-200 p-5 space-y-3 text-sm">
+    <div class="grid grid-cols-2 gap-3">
+      <div><div class="text-xs text-slate-500">Disputed amount</div><div class="text-lg font-semibold">{{ d.disputed_amount|inr }}</div></div>
+      <div><div class="text-xs text-slate-500">Billed / invoice</div><div>{{ d.billed_amount|inr if d.billed_amount is not none else '–' }} · {{ d.invoice_no or '–' }}</div></div>
+    </div>
+    <label class="block">Status<select name="status" class="mt-1 w-full border rounded px-3 py-2">{% for s in statuses %}<option value="{{ s }}" {% if d.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label class="block">Courier reference / ticket / credit note<input name="courier_reference" value="{{ d.courier_reference or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block">Credited amount (₹)<input name="credited_amount" value="{{ d.credited_amount if d.credited_amount is not none else '' }}" inputmode="decimal" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block">Next follow-up<input name="next_follow_up" type="datetime-local" value="{{ d.next_follow_up.strftime('%Y-%m-%dT%H:%M') if d.next_follow_up else '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block">Notes<textarea name="notes" rows="3" class="mt-1 w-full border rounded px-3 py-2">{{ d.notes or '' }}</textarea></label>
+    <label class="block">Add follow-up note<input name="followup_note" placeholder="e.g. emailed billing team, awaiting CN" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <button class="w-full bg-slate-900 text-white rounded py-2">Save</button>
+  </form>
+  <div class="lg:col-span-2 space-y-6">
+    <section class="bg-white rounded-lg border border-slate-200">
+      <div class="px-4 py-3 border-b font-medium">Follow-ups</div>
+      <ul class="divide-y text-sm">{% for fu in d.followups|reverse %}<li class="px-4 py-2 flex gap-3"><span class="text-xs text-slate-500 whitespace-nowrap">{{ fu.created_at|dt }}</span><span>{{ fu.note }}</span>{% if fu.status_after %}<span class="ml-auto">{{ fu.status_after|badge }}</span>{% endif %}</li>{% else %}<li class="px-4 py-4 text-slate-500">No follow-ups yet.</li>{% endfor %}</ul>
+    </section>
+    <section class="bg-white rounded-lg border border-slate-200">
+      <div class="px-4 py-3 border-b font-medium">History for this AWB</div>
+      <table class="w-full text-xs">
+        <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-2">Dispute</th><th class="text-left px-2 py-2">Run</th><th class="text-left px-2 py-2">Invoice</th><th class="text-right px-2 py-2">Billed</th><th class="text-right px-2 py-2">Disputed</th><th class="text-left px-2 py-2">Status</th><th class="text-left px-2 py-2">Raised</th></tr></thead>
+        <tbody>{% for h in history %}<tr class="border-t {% if h.id == d.id %}bg-indigo-50{% endif %}"><td class="px-4 py-1.5"><a class="text-indigo-700" href="/disputes/{{ h.id }}">#{{ h.id }}</a>{% if h.previous_dispute_id %} <span class="text-slate-500">supersedes #{{ h.previous_dispute_id }}</span>{% endif %}</td><td class="px-2 py-1.5">#{{ h.run_id }}</td><td class="px-2 py-1.5">{{ h.invoice_no or '–' }}</td><td class="px-2 py-1.5 text-right">{{ h.billed_amount|inr if h.billed_amount is not none else '–' }}</td><td class="px-2 py-1.5 text-right">{{ h.disputed_amount|inr }}</td><td class="px-2 py-1.5">{{ h.status|badge }}</td><td class="px-2 py-1.5">{{ h.created_at|dt }}</td></tr>{% endfor %}</tbody>
+      </table>
+      <div class="px-4 py-3 border-t font-medium">Reconciled lines for this AWB</div>
+      <table class="w-full text-xs">
+        <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-2">Run</th><th class="text-left px-2 py-2">Leg</th><th class="text-right px-2 py-2">Booked→slab</th><th class="text-right px-2 py-2">Billed→slab</th><th class="text-left px-2 py-2">Zone</th><th class="text-right px-2 py-2">Billed</th><th class="text-right px-2 py-2">Expected</th><th class="text-right px-2 py-2">Over</th><th class="text-left px-2 py-2">Flags</th></tr></thead>
+        <tbody>{% for r in rows %}<tr class="border-t"><td class="px-4 py-1.5"><a class="text-indigo-700" href="/results?run_id={{ r.run_id }}&q={{ r.awb }}">#{{ r.run_id }}</a></td><td class="px-2 py-1.5">{{ r.leg }}</td><td class="px-2 py-1.5 text-right">{{ r.booked_weight_kg|num }}→{{ r.expected_slab_kg|num }}</td><td class="px-2 py-1.5 text-right">{{ r.billed_weight_kg|num }}→{{ r.billed_slab_kg|num }}</td><td class="px-2 py-1.5">{{ r.billed_zone }}→{{ r.zone_override or r.expected_zone }}</td><td class="px-2 py-1.5 text-right">{{ r.billed_amount|inr }}</td><td class="px-2 py-1.5 text-right">{{ r.expected_amount|inr }}</td><td class="px-2 py-1.5 text-right">{{ r.amount_overbilled|inr }}</td><td class="px-2 py-1.5">{{ r.flags|flags }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </section>
+  </div>
+</div>
+{% endblock %}

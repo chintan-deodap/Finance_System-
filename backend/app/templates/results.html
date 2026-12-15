@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Reconciliation Results</h1>
+  {% if run %}
+    <span class="text-sm text-slate-500">Run #{{ run.id }} · {{ run.period }} · {{ run.label }}</span>
+    {{ run.status|badge }}
+    {% if run.is_test_data %}{{ "TEST DATA: synthetic bookings"|badge("bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300") }}{% endif %}
+    {% if run.provisional_rows %}{{ "PROVISIONAL rates"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}
+    <div class="ml-auto flex items-center gap-2 text-sm">
+      <a href="/results/export?run_id={{ run.id }}{% if f.courier %}&courier={{ f.courier }}{% endif %}" class="border rounded px-3 py-1.5 bg-white hover:bg-slate-50">⬇ Export {{ f.courier or 'all couriers' }} (xlsx)</a>
+      <form method="post" action="/results/runs/{{ run.id }}/status" class="flex items-center gap-1">
+        <select name="status" class="border rounded px-2 py-1.5 bg-white">
+          {% for s in ["draft", "ready_to_dispute", "disputed", "closed"] %}<option value="{{ s }}" {% if run.status == s %}selected{% endif %}>{{ s.replace('_',' ') }}</option>{% endfor %}
+        </select>
+        <button class="border rounded px-3 py-1.5 bg-white hover:bg-slate-50">Set status</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+
+{% if run %}
+<div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2 mb-4">
+  {% for code, s in run.courier_summary.items() %}
+    <a href="/results?{{ qs }}&courier={{ code }}" class="block bg-white rounded-lg border {% if f.courier == code %}border-indigo-500 ring-1 ring-indigo-300{% else %}border-slate-200{% endif %} p-3 hover:bg-slate-50">
+      <div class="text-xs font-semibold">{{ couriers.get(code, code) }}</div>
+      <div class="text-lg font-semibold">{{ s.overbilled|inr(0) }}</div>
+      <div class="text-xs text-slate-500">{{ "{:,}".format(s.rows) }} rows · {{ s.overcharge_pct }}%</div>
+      <div class="text-xs text-slate-500">wt {{ s.weight_disputes }} · rate {{ s.rate_disputes }} · no booking {{ s.unmatched_shipments }}</div>
+      {% if s.provisional_rows %}<div class="text-[10px] text-orange-800">{{ s.provisional_rows }} provisional</div>{% endif %}
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form method="get" action="/results" class="bg-white rounded-lg border border-slate-200 p-3 mb-4 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2 text-sm">
+  <select name="run_id" class="border rounded px-2 py-1.5">{% for r in runs %}<option value="{{ r.id }}" {% if run and r.id == run.id %}selected{% endif %}>#{{ r.id }} {{ r.period }} {{ r.label[:30] }}</option>{% endfor %}</select>
+  <select name="courier" class="border rounded px-2 py-1.5"><option value="">All couriers</option>{% for code, name in couriers.items() %}<option value="{{ code }}" {% if f.courier == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <select name="dispute_type" class="border rounded px-2 py-1.5"><option value="">Any dispute type</option>{% for d in dispute_types %}<option value="{{ d }}" {% if f.dispute_type == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+  <select name="severity" class="border rounded px-2 py-1.5"><option value="">Any severity</option>{% for s in severities %}<option value="{{ s }}" {% if f.severity == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <select name="leg" class="border rounded px-2 py-1.5"><option value="">Any leg</option>{% for l in ["forward","rto","reverse"] %}<option value="{{ l }}" {% if f.leg == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="flag" class="border rounded px-2 py-1.5"><option value="">Any flag</option>{% for fl in flag_choices %}<option value="{{ fl }}" {% if f.flag == fl %}selected{% endif %}>{{ fl.replace('_',' ') }}</option>{% endfor %}</select>
+  <input name="q" value="{{ f.q }}" placeholder="AWB / order / invoice / pincode" class="border rounded px-2 py-1.5">
+  <div class="flex items-center gap-2"><label class="flex items-center gap-1"><input type="checkbox" name="only_disputes" value="1" {% if f.only_disputes %}checked{% endif %}> disputes only</label><button class="bg-slate-900 text-white rounded px-3 py-1.5">Filter</button></div>
+</form>
+
+<div id="results-table" hx-get="/results/table?{{ qs }}" hx-trigger="rowChanged from:body" hx-swap="innerHTML">
+  {% include "partials/results_table.html" %}
+</div>
+<div id="row-modal"></div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{# One extraction run: header, downloads, per-file table. Expects `j` (summary dict) and optional `open_details`. #}
+{% set t = j.get('totals', {}) %}
+{% set avail = j.get('files_available', []) %}
+<div class="bg-white rounded-lg border border-slate-200">
+  <div class="px-4 py-3 border-b flex flex-wrap items-center gap-2">
+    <a href="/extract/jobs/{{ j.job_id }}" class="font-mono text-sm text-blue-700 hover:underline">{{ j.job_id }}</a>
+    <span class="text-xs text-slate-500">{{ j.get('created', '')|replace('T', ' ') }}</span>
+    {% if j.status == 'done' %}{{ "done"|badge("bg-green-100 text-green-800") }}{% else %}{{ j.status|badge("bg-amber-100 text-amber-800") }}{% endif %}
+    {% if j.get('reextraction_of') %}{{ ("re-extraction of " ~ j.reextraction_of|join(', '))|badge("bg-blue-100 text-blue-800") }}{% endif %}
+    {% if j.get('skipped_already_extracted') %}{{ (j.skipped_already_extracted|length ~ " file(s) skipped: already extracted")|badge("bg-slate-200 text-slate-700") }}{% endif %}
+    {% if t.get('duplicates_removed') %}{{ (t.duplicates_removed ~ " duplicate row(s) removed")|badge("bg-amber-100 text-amber-900") }}{% endif %}
+    {% if j.get('inputs_unchanged') is sameas true %}<span class="text-xs text-green-700" title="SHA-256 of every uploaded file re-checked after extraction">✓ originals unchanged</span>{% endif %}
+    <div class="ml-auto flex flex-wrap gap-2 text-xs">
+      {% if j.get('combined_file') and j.combined_file in avail %}<a href="/extract/jobs/{{ j.job_id }}/download/{{ j.combined_file }}" class="border rounded px-2 py-1 hover:bg-slate-50">⬇ Combined workbook</a>{% endif %}
+      {% if j.get('zip_file') and j.zip_file in avail %}<a href="/extract/jobs/{{ j.job_id }}/download/{{ j.zip_file }}" class="bg-blue-600 text-white rounded px-2 py-1 hover:bg-blue-700">⬇ All files (.zip)</a>{% endif %}
+    </div>
+  </div>
+  {% if j.status == 'done' %}
+  <div class="px-4 py-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600 border-b">
+    <span>{{ t.get('files', 0) }} file(s)</span><span>{{ t.get('couriers', 0) }} courier(s)</span>
+    <span>successful <b class="text-green-700">{{ "{:,}".format(t.get('successful', t.get('records', 0))) }}</b></span>
+    <span>ignored <b>{{ "{:,}".format(t.get('ignored', 0)) }}</b></span>
+    <span>failed <b class="{% if t.get('failed') %}text-red-700{% endif %}">{{ "{:,}".format(t.get('failed', 0)) }}</b></span>
+    <span>billed {{ t.get('billed', 0)|inr }}</span>
+  </div>
+  <div class="px-4 py-2 flex flex-wrap gap-2 text-xs border-b">
+    {% for c in j.get('couriers', []) %}
+      {% if c.file in avail %}<a href="/extract/jobs/{{ j.job_id }}/download/{{ c.file }}" class="inline-flex items-center gap-1 border rounded px-2 py-1 hover:bg-slate-50" title="{{ c.file }}">⬇ {{ c.name }} <span class="text-slate-400">{{ "{:,}".format(c.records) }}</span>{% if not c.control_ok %} <span class="text-red-700">✗</span>{% endif %}</a>
+      {% else %}<span class="border rounded px-2 py-1 text-slate-400" title="file not on disk">{{ c.name }}</span>{% endif %}
+    {% endfor %}
+  </div>
+  <details {% if open_details %}open{% endif %}>
+    <summary class="px-4 py-2 text-xs text-slate-500 cursor-pointer select-none">Per file: detected courier, rows</summary>
+    <table class="w-full text-xs">
+      <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-1.5">Source file</th><th class="text-left px-2 py-1.5">Sheet</th><th class="text-left px-2 py-1.5">Detected courier</th><th class="text-right px-2 py-1.5">Rows processed</th><th class="text-right px-2 py-1.5">Successful</th><th class="text-right px-2 py-1.5">Ignored</th><th class="text-right px-2 py-1.5">Failed</th><th class="text-right px-2 py-1.5">Duplicates</th><th class="text-left px-2 py-1.5">Status</th></tr></thead>
+      <tbody>
+      {% for f in j.get('files', []) %}
+        <tr class="border-t">
+          <td class="px-4 py-1">{{ f.file }}</td><td class="px-2 py-1">{{ f.sheet }}</td><td class="px-2 py-1 font-medium">{{ f.courier_name }}</td>
+          <td class="px-2 py-1 text-right">{{ "{:,}".format(f.rows_in_sheet) }}</td>
+          <td class="px-2 py-1 text-right text-green-700">{{ "{:,}".format(f.get('successful', f.records)) }}</td>
+          <td class="px-2 py-1 text-right text-slate-500">{{ f.ignored }}</td>
+          <td class="px-2 py-1 text-right {% if f.failed %}text-red-700 font-medium{% endif %}">{{ f.failed }}</td>
+          <td class="px-2 py-1 text-right {% if f.get('duplicates') %}text-amber-700{% endif %}">{{ f.get('duplicates', 0) }}</td>
+          <td class="px-2 py-1">{% if f.status == 'ok' %}{{ "ok"|badge("bg-green-100 text-green-800") }}{% else %}{{ f.status|badge("bg-red-100 text-red-800") }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      {% for d in j.get('skipped_already_extracted', []) %}
+        <tr class="border-t text-slate-500"><td class="px-4 py-1">{{ d.file }}</td><td class="px-2 py-1" colspan="7">not processed: identical file already extracted in <a class="text-blue-700" href="/extract/jobs/{{ d.job_id }}">{{ d.job_id }}</a></td><td class="px-2 py-1">{{ "duplicate file"|badge("bg-slate-200 text-slate-700") }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% elif j.status == 'failed' %}<div class="px-4 py-3 text-sm text-red-700">{{ j.get('error') }}</div>
+  {% else %}<div class="px-4 py-3 text-sm text-slate-500">Processing {{ j.get('inputs', [])|join(', ') }}…</div>{% endif %}
+</div>

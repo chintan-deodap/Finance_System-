@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Review &amp; send</h1>
+  <form method="get" action="/emails/review" class="flex items-center gap-2 text-sm">
+    <select name="run_id" class="border rounded px-2 py-1.5" onchange="this.form.submit()">{% for r in runs %}<option value="{{ r.id }}" {% if run and r.id == run.id %}selected{% endif %}>#{{ r.id }} {{ r.period }} {{ r.label[:40] }} ({{ r.status }})</option>{% endfor %}</select>
+  </form>
+  {% if run and run.is_test_data %}{{ "TEST DATA run: real sending blocked"|badge("bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300") }}{% endif %}
+  {% if not settings.email_sending_enabled %}{{ "kill-switch off: sends are logged as skipped"|badge("bg-slate-200 text-slate-800") }}{% endif %}
+  {% if run and run.status not in sendable_statuses %}{{ ("run is " ~ run.status.replace('_', ' ') ~ ": real sending needs it marked ready to dispute")|badge("bg-amber-100 text-amber-900 border border-amber-300") }}{% endif %}
+</div>
+{% if run and excluded %}
+<div class="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-sm">
+  <div class="font-medium mb-1">Kept out of every email (never sent):</div>
+  <ul class="list-disc ml-5 text-xs space-y-0.5">{% for code, reasons in excluded|dictsort %}<li><b>{{ code }}</b>: {% for reason, n in reasons|dictsort %}{{ n }} {{ reason }}{% if not loop.last %} · {% endif %}{% endfor %}</li>{% endfor %}</ul>
+  <div class="text-xs text-slate-600 mt-1">Provisional disputes go out only after the courier's rate card is verified and the run is reconciled again. On-hold (HOLD_*) disputes are never emailed.</div>
+</div>
+{% endif %}
+{% if run %}
+<div class="space-y-4">
+  {% for d in drafts %}
+  <section class="bg-white rounded-lg border {% if d.provisional_count %}border-orange-300{% else %}border-slate-200{% endif %}">
+    <div class="px-4 py-3 border-b flex flex-wrap items-center gap-3 text-sm">
+      <span class="font-semibold">{{ d.courier_name }}</span>
+      <span>{{ d.dispute_count }} disputes · ₹{{ "{:,.2f}".format(d.total_disputed) }}</span>
+      {% if d.provisional_count %}{{ (d.provisional_count ~ " PROVISIONAL")|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}
+      {% for p in d.problems %}{{ p|badge("bg-red-100 text-red-800") }}{% endfor %}
+      {% if can_send %}<div class="ml-auto flex items-center gap-2">
+        <form method="post" action="/emails/dispatch"><input type="hidden" name="run_id" value="{{ run.id }}"><input type="hidden" name="courier_code" value="{{ d.courier_code }}"><input type="hidden" name="mode" value="dry_run"><button class="border rounded px-3 py-1 bg-white hover:bg-slate-50">Dry run</button></form>
+        <form method="post" action="/emails/dispatch" class="flex items-center gap-1" onsubmit="return confirm('Send the dispute email to {{ d.to|join(', ') }} for {{ d.courier_name }}?')">
+          <input type="hidden" name="run_id" value="{{ run.id }}"><input type="hidden" name="courier_code" value="{{ d.courier_code }}"><input type="hidden" name="mode" value="send">
+          <input name="confirm" placeholder="type {{ confirm_word }}" class="border rounded px-2 py-1 w-28" {% if not d.sendable %}disabled{% endif %}>
+          <button class="rounded px-3 py-1 text-white {% if d.sendable and settings.email_sending_enabled %}bg-rose-700 hover:bg-rose-800{% else %}bg-slate-400 cursor-not-allowed{% endif %}" {% if not d.sendable %}disabled{% endif %}>Send</button>
+        </form>
+      </div>{% endif %}
+    </div>
+    <div class="px-4 py-3 grid grid-cols-1 lg:grid-cols-3 gap-4 text-sm">
+      <div class="space-y-1 text-xs">
+        <div><span class="text-slate-500">To:</span> {{ d.to|join(', ') or '—' }}</div>
+        <div><span class="text-slate-500">Cc:</span> {{ d.cc|join(', ') or '—' }}</div>
+        <div><span class="text-slate-500">Reply-To:</span> {{ d.reply_to or '—' }}</div>
+        <div><span class="text-slate-500">Subject:</span> {{ d.subject }}</div>
+        <div><span class="text-slate-500">Attachment:</span> {{ d.attachment_name }} ({{ (d.attachment_bytes|length / 1024)|round(1) }} KB)</div>
+      </div>
+      <iframe class="lg:col-span-2 w-full h-72 border rounded" src="/emails/preview/{{ run.id }}/{{ d.courier_code }}"></iframe>
+    </div>
+  </section>
+  {% else %}<div class="bg-white rounded-lg border border-slate-200 p-6 text-center text-slate-500">No disputes can be emailed for this run.</div>{% endfor %}
+  {% if can_send and drafts|selectattr('sendable')|list %}
+  <form method="post" action="/emails/dispatch" class="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center gap-3 text-sm" onsubmit="return confirm('Send ALL courier emails for run #{{ run.id }}?')">
+    <input type="hidden" name="run_id" value="{{ run.id }}"><input type="hidden" name="mode" value="send">
+    <span class="font-medium">Send every sendable courier email for this run</span>
+    <input name="confirm" placeholder="type {{ confirm_word }}" class="border rounded px-2 py-1 w-28">
+    <button class="rounded px-3 py-1 text-white {% if settings.email_sending_enabled %}bg-rose-700{% else %}bg-slate-400{% endif %}">Send all</button>
+    <span class="text-xs text-slate-500">Explicit confirmation required. Each send is logged with recipients, attachment and status.</span>
+  </form>
+  {% endif %}
+  <section class="bg-white rounded-lg border border-slate-200">
+    <div class="px-4 py-3 border-b font-medium">Log for this run</div>
+    {% include "partials/email_log_table.html" %}
+  </section>
+</div>
+{% else %}<div class="text-slate-500">No runs yet.</div>{% endif %}
+{% endblock %}

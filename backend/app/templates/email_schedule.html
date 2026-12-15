@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Scheduled sending</h1>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <form method="post" action="/emails/schedule" class="bg-white rounded-lg border border-slate-200 p-5 space-y-3 text-sm">
+    <div class="text-slate-600">When enabled, every run in status <b>ready to dispute</b> is emailed courier-wise on the schedule. Disabled by default. Real sending still requires <code>EMAIL_SENDING_ENABLED=true</code>; otherwise each attempt is logged as <i>skipped</i>.</div>
+    <label class="flex items-center gap-2"><input type="checkbox" name="enabled" {% if sched.enabled %}checked{% endif %}> scheduled sending enabled</label>
+    {% if not sched.enabled %}<label class="block">To enable, type <b>ENABLE</b><input name="confirm" class="mt-1 w-full border rounded px-3 py-2"></label>{% endif %}
+    <div class="grid grid-cols-3 gap-3">
+      <label class="block">Day of month<input name="day_of_month" type="number" min="1" max="28" value="{{ sched.day_of_month }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+      <label class="block">Hour<input name="hour" type="number" min="0" max="23" value="{{ sched.hour }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+      <label class="block">Minute<input name="minute" type="number" min="0" max="59" value="{{ sched.minute }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+    </div>
+    <label class="block">Timezone<input name="timezone" value="{{ sched.timezone }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="flex items-center gap-2"><input type="checkbox" name="send_on_ready" {% if sched.send_on_ready %}checked{% endif %}> also send within 5 minutes of a run being marked ready to dispute</label>
+    {% if user.role in ('admin', 'finance') %}<button class="bg-slate-900 text-white rounded px-4 py-2">Save</button>{% endif %}
+  </form>
+  <div class="space-y-4 text-sm">
+    <div class="bg-white rounded-lg border border-slate-200 p-4">
+      <div class="font-medium mb-2">Status</div>
+      <div>Schedule: {% if sched.enabled %}{{ "enabled"|badge("bg-amber-100 text-amber-900") }}{% else %}{{ "disabled"|badge }}{% endif %}</div>
+      <div>Kill-switch: {% if settings.email_sending_enabled %}{{ "sending enabled"|badge("bg-green-100 text-green-800") }}{% else %}{{ "EMAIL_SENDING_ENABLED=false"|badge }}{% endif %}</div>
+      <div>Scheduler process: {{ "running" if settings.scheduler_enabled else "SCHEDULER_ENABLED=false" }}</div>
+      <div>Next runs: {% for k, v in next_runs.items() %}<span class="mr-2">{{ k }} → {{ v|dt }}</span>{% else %}none scheduled{% endfor %}</div>
+      <div>Last run: {{ sched.last_run_at|dt }} · {{ sched.last_result or '—' }}</div>
+    </div>
+    <form method="post" action="/emails/schedule/run-now" class="bg-white rounded-lg border border-slate-200 p-4" onsubmit="return confirm('Run the scheduled job now? It only acts if the schedule is enabled.')">
+      <div class="font-medium mb-2">Run the scheduled job now</div>
+      <div class="text-slate-600 mb-2">Executes exactly what the schedule would do (respecting the enabled flag and the kill-switch). Useful for a logged dry run.</div>
+      {% if user.role in ('admin', 'finance') %}<button class="border rounded px-3 py-1.5 bg-white hover:bg-slate-50">Run now</button>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-20 bg-white shadow rounded-lg p-8">
+  <h1 class="text-xl font-semibold mb-6">{{ app_name }}</h1>
+  {% if error %}<div class="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2">{{ error }}</div>{% endif %}
+  <form method="post" action="/login" class="space-y-4">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label class="block text-sm">Email<input name="email" type="email" required class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block text-sm">Password<input name="password" type="password" required class="mt-1 w-full border rounded px-3 py-2"></label>
+    <button class="w-full bg-slate-900 text-white rounded py-2">Sign in</button>
+  </form>
+</div>
+{% endblock %}

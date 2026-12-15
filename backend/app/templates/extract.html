@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% import "partials/ui.html" as ui %}
+{% block content %}
+{% call ui.page_header("Extract Invoices", "Upload invoice files from any couriers together. Each file and sheet is detected automatically, extracted with that courier's own column mapping, and split into one Excel file per courier plus one combined workbook.", "Extraction only · no reconciliation · no disputes · no emails") %}
+  <a href="/extract/history" class="text-[13px] px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">Upload history</a>
+{% endcall %}
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+  <form id="extract-form" method="post" action="/extract" enctype="multipart/form-data" class="xl:col-span-2 bg-white rounded-lg border border-slate-200 p-4">
+    <h2 class="font-semibold text-slate-900 mb-2">Upload courier invoices</h2>
+    <label id="dropzone" for="files" class="relative flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/40 transition-colors">
+      <svg class="w-9 h-9 text-blue-500" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.9-7.9A5 5 0 0115.9 6h.1a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      <span class="text-[13px] text-slate-700"><b class="text-blue-700">Choose files</b> or drag and drop them here</span>
+      <span class="text-xs text-slate-500">.xlsx · .xls · .csv — several files and several couriers at once</span>
+      <input id="files" name="files" type="file" multiple required accept=".xlsx,.xls,.csv" class="sr-only">
+    </label>
+    <div id="picked" class="hidden mt-3 rounded-md border border-slate-200">
+      <div class="flex items-center px-3 py-1.5 border-b border-slate-200 bg-slate-50 text-xs text-slate-600"><span id="picked-count"></span><button type="button" id="clear-files" class="ml-auto text-blue-700 hover:underline">Clear</button></div>
+      <ul id="picked-list" class="max-h-48 overflow-y-auto divide-y divide-slate-100 text-[13px]"></ul>
+    </div>
+    <div class="mt-3 flex flex-wrap items-center gap-3">
+      <label class="flex items-start gap-2 text-xs text-slate-600 max-w-xl"><input type="checkbox" name="force" class="mt-0.5 rounded border-slate-300">
+        <span>Extract again anyway. Normally a file that was already extracted is not processed twice; you are taken to the earlier run instead.</span></label>
+      <button id="submit-btn" type="submit" class="ml-auto inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 16V4m0 0l-4 4m4-4l4 4"/></svg>
+        Upload &amp; Extract</button>
+    </div>
+    <div id="upload-progress" class="hidden mt-3" role="status" aria-live="polite">
+      <div class="flex justify-between text-xs text-slate-600 mb-1"><span id="upload-msg">Uploading…</span><span id="upload-pct">0%</span></div>
+      <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div id="upload-bar" class="h-2 bg-blue-600 rounded-full transition-all" style="width:0%"></div></div>
+    </div>
+  </form>
+
+  <aside class="bg-white rounded-lg border border-slate-200 p-4 text-[13px]">
+    <h2 class="font-semibold text-slate-900 mb-2">Supported couriers</h2>
+    <div class="flex flex-wrap gap-1.5 mb-4">
+      {% for name in ["Amazon Shipping (ATS)", "Delhivery", "DTDC", "Ekart", "Shree Maruti", "Shiprocket", "Trackon"] %}<span class="rounded-full bg-slate-100 text-slate-700 px-2.5 py-0.5 text-xs">{{ name }}</span>{% endfor %}
+    </div>
+    <h3 class="font-medium text-slate-800 mb-1">What you get</h3>
+    <ul class="text-xs text-slate-600 space-y-1 list-disc pl-4">
+      <li>One Excel file per courier. The “Original” sheet keeps every invoice value unchanged; the “Extracted” sheet has normalised values (kg, ₹, mapped zones).</li>
+      <li>A combined workbook with every courier, plus one ZIP of everything.</li>
+      <li>Identical files are not extracted twice, and lines repeated across files are kept once.</li>
+    </ul>
+    <h3 class="font-medium text-slate-800 mt-4 mb-1">Recent runs</h3>
+    <ul class="divide-y divide-slate-100 text-xs">
+      {% for j in jobs[:4] %}
+        <li class="py-1.5 flex items-center gap-2"><a class="font-mono text-blue-700 hover:underline" href="/extract/jobs/{{ j.job_id }}">{{ j.job_id }}</a>
+          <span class="text-slate-500">{{ j.get('totals', {}).get('files', j.get('inputs', [])|length) }} file(s)</span>
+          <span class="ml-auto">{{ ui.pill(j.status) }}</span></li>
+      {% else %}<li class="py-2 text-slate-500">No runs yet.</li>{% endfor %}
+    </ul>
+  </aside>
+</div>
+
+<section>
+  <div class="flex flex-wrap items-baseline gap-2 mb-2">
+    <h2 class="text-base font-semibold text-slate-900">Latest extraction</h2>
+    {% if latest %}<span class="text-xs text-slate-500">{{ latest.get('created')|when }} · <a class="font-mono text-blue-700 hover:underline" href="/extract/jobs/{{ latest.job_id }}">{{ latest.job_id }}</a></span>{% endif %}
+  </div>
+  {% if latest %}
+    {% with s=latest, job_id=latest.job_id, compact=True %}{% include "partials/extract_result.html" %}{% endwith %}
+  {% else %}
+    <div class="bg-white rounded-lg border border-slate-200 p-8 text-center text-slate-500">No extraction yet. Upload courier invoices above to get courier-wise Excel files.</div>
+  {% endif %}
+</section>
+
+<script>
+(function () {
+  const form = document.getElementById('extract-form'), input = document.getElementById('files'), zone = document.getElementById('dropzone');
+  const box = document.getElementById('picked'), list = document.getElementById('picked-list'), count = document.getElementById('picked-count');
+  const ok = /\.(xlsx|xls|csv)$/i;
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const size = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  function render() {
+    const files = [...input.files];
+    box.classList.toggle('hidden', !files.length);
+    const total = files.reduce((a, f) => a + f.size, 0), bad = files.filter(f => !ok.test(f.name) || f.name.startsWith('~$')).length;
+    count.textContent = files.length + ' file(s) selected · ' + size(total) + (bad ? ' · ' + bad + ' will be skipped (not a spreadsheet)' : '');
+    list.innerHTML = files.map(f => {
+      const skip = !ok.test(f.name) || f.name.startsWith('~$');
+      return '<li class="flex items-center gap-2 px-3 py-1.5' + (skip ? ' text-slate-400 line-through' : '') + '"><span class="truncate">' + esc(f.name) + '</span><span class="ml-auto text-xs text-slate-500 shrink-0">' + size(f.size) + '</span></li>';
+    }).join('');
+  }
+  input.addEventListener('change', render);
+  document.getElementById('clear-files').addEventListener('click', () => { input.value = ''; render(); });
+  ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('border-blue-500', 'bg-blue-50'); }));
+  ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('border-blue-500', 'bg-blue-50'); }));
+  zone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; render(); } });
+
+  // Upload with a real progress bar; the server then redirects to the run page, which shows extraction progress.
+  form.addEventListener('submit', function (ev) {
+    if (!window.FormData || !input.files.length) return;  // fall back to a normal form post
+    ev.preventDefault();
+    const btn = document.getElementById('submit-btn'), prog = document.getElementById('upload-progress');
+    const bar = document.getElementById('upload-bar'), pct = document.getElementById('upload-pct'), msg = document.getElementById('upload-msg');
+    btn.disabled = true; prog.classList.remove('hidden');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action);
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; } };
+    xhr.upload.onload = () => { bar.style.width = '100%'; pct.textContent = '100%'; msg.textContent = 'Upload complete · starting extraction…'; };
+    xhr.onload = () => {
+      if (xhr.status < 400 && xhr.responseURL) { window.location = xhr.responseURL; return; }  // the run page (or /extract with a message)
+      msg.textContent = 'Upload failed (' + xhr.status + '). Please try again.'; bar.classList.replace('bg-blue-600', 'bg-red-600'); btn.disabled = false;
+    };
+    xhr.onerror = () => { msg.textContent = 'Upload failed: the server could not be reached.'; bar.classList.replace('bg-blue-600', 'bg-red-600'); btn.disabled = false; };
+    xhr.send(new FormData(form));
+  });
+})();
+</script>
+{% endblock %}

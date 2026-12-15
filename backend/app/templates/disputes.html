@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Disputes register</h1>
+  {% if provisional_open %}<span class="text-xs px-2 py-1 rounded bg-orange-100 text-orange-900 border border-orange-300">{{ provisional_open }} open dispute(s) are PROVISIONAL (unverified rate cards)</span>{% endif %}
+</div>
+<div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4">
+  {% for s in statuses %}
+    <a href="/disputes?status={{ s }}" class="bg-white rounded-lg border p-3 hover:bg-slate-50 {% if f.status == s %}border-indigo-500{% else %}border-slate-200{% endif %}">
+      <div class="text-xs uppercase text-slate-500">{{ s }}</div><div class="text-lg font-semibold">{{ counts.get(s, (0, 0))[0] }}</div><div class="text-xs text-slate-500">{{ counts.get(s, (0, 0))[1]|inr(0) }}</div>
+    </a>
+  {% endfor %}
+  <div class="bg-white rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase text-slate-500">Credited so far</div><div class="text-lg font-semibold">{{ credited_total|inr(0) }}</div></div>
+</div>
+<form method="get" action="/disputes" class="bg-white rounded-lg border border-slate-200 p-3 mb-4 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2 text-sm">
+  <select name="status" class="border rounded px-2 py-1.5"><option value="">Any status</option>{% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <select name="courier" class="border rounded px-2 py-1.5"><option value="">All couriers</option>{% for code, name in couriers.items() %}<option value="{{ code }}" {% if f.courier == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <select name="run_id" class="border rounded px-2 py-1.5"><option value="">Any run</option>{% for r in runs %}<option value="{{ r.id }}" {% if f.run_id == r.id %}selected{% endif %}>#{{ r.id }} {{ r.period }}</option>{% endfor %}</select>
+  <select name="dispute_type" class="border rounded px-2 py-1.5"><option value="">Any type</option>{% for t in ["weight","rate","both"] %}<option value="{{ t }}" {% if f.dispute_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="provisional" class="border rounded px-2 py-1.5"><option value="">Provisional + verified</option><option value="1" {% if f.provisional == '1' %}selected{% endif %}>Provisional only</option><option value="0" {% if f.provisional == '0' %}selected{% endif %}>Verified rates only</option></select>
+  <input name="q" value="{{ f.q }}" placeholder="AWB / ref / invoice / notes" class="border rounded px-2 py-1.5">
+  <label class="flex items-center gap-1"><input type="checkbox" name="due" value="1" {% if f.due %}checked{% endif %}> follow-up due</label>
+  <button class="bg-slate-900 text-white rounded px-3 py-1.5">Filter</button>
+</form>
+<form method="post" action="/disputes/bulk" class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+  <div class="px-4 py-2 text-xs text-slate-500 flex items-center gap-3 border-b">
+    <span>{{ "{:,}".format(total) }} disputes · page {{ f.page }}/{{ pages }}</span>
+    <span class="ml-auto">Selected →</span>
+    <select name="status" class="border rounded px-2 py-1">{% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+    <input name="note" placeholder="note (optional)" class="border rounded px-2 py-1">
+    <button class="border rounded px-3 py-1 bg-white hover:bg-slate-50">Apply to selected</button>
+  </div>
+  <table class="w-full text-xs">
+    <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="px-2 py-2"></th><th class="text-left px-2 py-2">#</th><th class="text-left px-2 py-2">Courier</th><th class="text-left px-2 py-2">AWB</th><th class="text-left px-2 py-2">Run</th><th class="text-left px-2 py-2">Type</th><th class="text-right px-2 py-2">Disputed</th><th class="text-right px-2 py-2">Credited</th><th class="text-left px-2 py-2">Status</th><th class="text-left px-2 py-2">Courier ref</th><th class="text-left px-2 py-2">Follow-up</th><th class="text-left px-2 py-2">Notes</th></tr></thead>
+    <tbody>
+    {% for d in disputes %}
+      <tr class="border-t hover:bg-slate-50">
+        <td class="px-2 py-1"><input type="checkbox" name="ids" value="{{ d.id }}"></td>
+        <td class="px-2 py-1"><a class="text-indigo-700 hover:underline" href="/disputes/{{ d.id }}">#{{ d.id }}</a>{% if d.previous_dispute_id %} <span title="re-dispute of #{{ d.previous_dispute_id }}">↺</span>{% endif %}</td>
+        <td class="px-2 py-1">{{ d.courier_code }}</td>
+        <td class="px-2 py-1 font-mono">{{ d.awb }} <span class="text-slate-400">{{ d.leg }}</span></td>
+        <td class="px-2 py-1"><a class="text-indigo-700 hover:underline" href="/results?run_id={{ d.run_id }}&q={{ d.awb }}">#{{ d.run_id }}</a></td>
+        <td class="px-2 py-1">{{ d.dispute_type|badge("bg-rose-100 text-rose-800") }} {% if d.is_provisional %}{{ "PROVISIONAL"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}</td>
+        <td class="px-2 py-1 text-right font-medium">{{ d.disputed_amount|inr }}</td>
+        <td class="px-2 py-1 text-right">{{ d.credited_amount|inr if d.credited_amount is not none else '–' }}</td>
+        <td class="px-2 py-1">{{ d.status|badge }}</td>
+        <td class="px-2 py-1">{{ d.courier_reference or '' }}</td>
+        <td class="px-2 py-1 {% if d.next_follow_up and d.status in ['raised','accepted'] %}text-amber-700{% endif %}">{{ d.next_follow_up|dt }}</td>
+        <td class="px-2 py-1 text-slate-600 max-w-xs truncate">{{ d.notes or '' }}</td>
+      </tr>
+    {% else %}<tr><td colspan="12" class="px-4 py-8 text-center text-slate-500">No disputes match.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if pages > 1 %}<div class="px-4 py-2 flex gap-3 text-sm border-t">{% if f.page > 1 %}<a href="/disputes?{{ qs }}&page={{ f.page - 1 }}" class="text-indigo-700">← prev</a>{% endif %}{% if f.page < pages %}<a href="/disputes?{{ qs }}&page={{ f.page + 1 }}" class="text-indigo-700">next →</a>{% endif %}</div>{% endif %}
+</form>
+{% endblock %}

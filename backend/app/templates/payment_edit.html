@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4"><h1 class="text-2xl font-semibold">{{ 'Invoice ' ~ p.invoice_no if p.id else 'New courier invoice' }}</h1><a href="/payments" class="ml-auto text-sm text-indigo-700 hover:underline">← payments</a></div>
+<form method="post" action="/payments/save" class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm max-w-4xl">
+  <input type="hidden" name="payment_id" value="{{ p.id or 0 }}">
+  <label class="block">Courier<select name="courier_id" required class="mt-1 w-full border rounded px-3 py-2">{% for c in couriers %}<option value="{{ c.id }}" {% if p.courier_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="block">Invoice no<input name="invoice_no" value="{{ p.invoice_no }}" required class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Invoice date<input name="invoice_date" type="date" value="{{ p.invoice_date or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Period (YYYY-MM)<input name="period" value="{{ p.period or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Reconciliation run<select name="run_id" class="mt-1 w-full border rounded px-3 py-2"><option value="">—</option>{% for r in runs %}<option value="{{ r.id }}" {% if p.run_id == r.id %}selected{% endif %}>#{{ r.id }} {{ r.period }}</option>{% endfor %}</select></label>
+  <label class="block">Invoice amount ₹<input name="invoice_amount" type="number" step="0.01" value="{{ p.invoice_amount }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Disputed amount ₹ {% if suggested is not none %}<span class="text-xs text-slate-500">(register: {{ suggested|inr }})</span>{% endif %}<input name="disputed_amount" type="number" step="0.01" value="{{ p.disputed_amount }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Credit note received ₹<input name="credit_note_amount" type="number" step="0.01" value="{{ p.credit_note_amount }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Paid ₹<input name="paid_amount" type="number" step="0.01" value="{{ p.paid_amount }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Paid on<input name="paid_on" type="date" value="{{ p.paid_on or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block md:col-span-2">Notes<input name="notes" value="{{ p.notes or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <div class="md:col-span-3 flex justify-end"><button class="bg-slate-900 text-white rounded px-4 py-2">Save</button></div>
+</form>
+{% endblock %}

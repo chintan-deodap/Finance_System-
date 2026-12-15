@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Email configuration · {{ courier.name }}</h1>
+<form method="post" action="/emails/config/{{ courier.id }}" class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 text-sm">
+  <label class="block">Billing contact name<input name="contact_name" value="{{ cfg.contact_name }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Reply-To<input name="reply_to" value="{{ cfg.reply_to or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">To addresses (comma separated)<input name="to_addresses" value="{{ cfg.to_addresses|join(', ') }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block">Cc addresses<input name="cc_addresses" value="{{ cfg.cc_addresses|join(', ') }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block lg:col-span-2">Subject template<input name="subject_template" value="{{ cfg.subject_template }}" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs"></label>
+  <label class="block lg:col-span-2">Body template (HTML, Jinja2)<textarea name="body_template" rows="12" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ cfg.body_template }}</textarea></label>
+  <div class="lg:col-span-2 text-xs text-slate-500">Variables: <code>{{ '{{ period }}' }}</code> <code>{{ '{{ courier_name }}' }}</code> <code>{{ '{{ contact_name }}' }}</code> <code>{{ '{{ dispute_count }}' }}</code> <code>{{ '{{ total_disputed_amount }}' }}</code> <code>{{ '{{ top_disputes_table }}' }}</code> <code>{{ '{{ attachment_name }}' }}</code> <code>{{ '{{ run_id }}' }}</code> <code>{{ '{{ provisional_count }}' }}</code> <code>{{ '{{ provisional_note }}' }}</code></div>
+  <label class="block">Top disputes in body<input name="top_n_in_body" type="number" min="1" max="200" value="{{ cfg.top_n_in_body }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="flex items-center gap-2 mt-6"><input type="checkbox" name="is_enabled" {% if cfg.is_enabled %}checked{% endif %}> enabled for sending</label>
+  <div class="lg:col-span-2 flex gap-3">{% if user.role in ('admin', 'finance') %}<button class="bg-slate-900 text-white rounded px-4 py-2">Save</button>{% endif %}<a href="/emails" class="border rounded px-4 py-2 bg-white">Cancel</a></div>
+</form>
+{% endblock %}

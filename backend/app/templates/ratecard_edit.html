@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">{{ courier.name }} · {{ card.name }}</h1>
+  {% if card.id %}{% if card.is_verified %}{{ "VERIFIED"|badge("bg-green-100 text-green-800 border border-green-300") }}{% else %}{{ "PROVISIONAL"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}{% endif %}
+  <a href="/ratecards" class="ml-auto text-sm text-indigo-700 hover:underline">← all cards</a>
+</div>
+{% if card.source_note %}<div class="mb-4 text-xs text-slate-600 bg-slate-100 rounded p-2">Source: {{ card.source_note }}</div>{% endif %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <form method="post" action="/ratecards/save" class="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+    <input type="hidden" name="card_id" value="{{ card.id or 0 }}"><input type="hidden" name="courier_id" value="{{ card.courier_id }}">
+    <label class="block">Name<input name="name" value="{{ card.name }}" required class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block">Price model<select name="price_model" class="mt-1 w-full border rounded px-3 py-2">{% for m in models %}<option value="{{ m }}" {% if card.price_model == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+    <label class="block">Service pattern (regex vs "service leg", blank = default card)<input name="service_pattern" value="{{ card.service_pattern or '' }}" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="block">Effective from<input name="effective_from" type="date" value="{{ card.effective_from or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+      <label class="block">Effective to<input name="effective_to" type="date" value="{{ card.effective_to or '' }}" class="mt-1 w-full border rounded px-3 py-2"></label>
+    </div>
+    <label class="block md:col-span-2">Config (JSON; zone keys LOCAL/REGIONAL/METRO/ROI/SPECIAL or custom, DEFAULT = fallback)<textarea name="config" rows="14" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ card.config|json }}</textarea></label>
+    <label class="block md:col-span-2">Extras (JSON: cod_fee, rto, fuel_surcharge_pct, gst_pct, gst_on)<textarea name="extras" rows="6" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ card.extras|json }}</textarea></label>
+    <label class="block md:col-span-2">Source note<input name="source_note" value="" placeholder="e.g. contract dated 2026-04-01, annexure B" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="flex items-center gap-2"><input type="checkbox" name="is_active" {% if card.is_active %}checked{% endif %}> active</label>
+    <div class="flex gap-3 justify-end"><button class="bg-slate-900 text-white rounded px-4 py-2">Save</button></div>
+    <div class="md:col-span-2 text-xs text-slate-500">Editing config or extras of a VERIFIED card makes it PROVISIONAL again until re-verified.</div>
+  </form>
+  <div class="space-y-4">
+    {% if grid %}
+    <section class="bg-white rounded-lg border border-slate-200 p-4 text-sm">
+      <div class="font-medium mb-2">Sample totals (prepaid, forward, incl. extras)</div>
+      <table class="w-full text-xs"><thead><tr><th class="text-left">kg</th>{% for z in ["LOCAL","REGIONAL","METRO","ROI","SPECIAL"] %}<th class="text-right">{{ z }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in grid %}<tr class="border-t"><td>{{ row.weight }}</td>{% for v in row.cells %}<td class="text-right">{{ v|inr if v is not none else '–' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    </section>
+    {% endif %}
+    {% if card.id %}
+    <section class="bg-white rounded-lg border {% if card.is_verified %}border-green-300{% else %}border-orange-300{% endif %} p-4 text-sm">
+      <div class="font-medium mb-2">Verification</div>
+      {% if card.is_verified %}
+        <div class="text-slate-600 mb-2">Verified by {{ card.verified_by }} on {{ card.verified_at|dt }}.</div>
+        <form method="post" action="/ratecards/{{ card.id }}/verify" class="flex gap-2"><input type="hidden" name="action" value="unverify"><input name="note" placeholder="reason" class="border rounded px-2 py-1 flex-1"><button class="border rounded px-3 py-1 bg-white">Mark provisional</button></form>
+      {% else %}
+        <div class="text-slate-600 mb-2">This card is PROVISIONAL. Disputes priced with it are flagged provisional. Only an admin who has checked it against the signed contract should verify it.</div>
+        <form method="post" action="/ratecards/{{ card.id }}/verify" class="space-y-2"><input type="hidden" name="action" value="verify">
+          <input name="note" placeholder="contract reference" class="w-full border rounded px-2 py-1"><input name="confirm" placeholder="type VERIFIED" class="w-full border rounded px-2 py-1">
+          <button class="w-full rounded px-3 py-1.5 text-white bg-green-700" {% if user.role != 'admin' %}disabled title="admin only"{% endif %}>Mark verified</button></form>
+      {% endif %}
+    </section>
+    {% endif %}
+    <section class="bg-white rounded-lg border border-slate-200 p-4 text-xs">
+      <div class="font-medium mb-2 text-sm">Config examples</div>
+      {% for m, ex in schemas.items() %}<details class="mb-1"><summary class="cursor-pointer">{{ m }}</summary><pre class="bg-slate-50 rounded p-2 overflow-auto">{{ ex }}</pre></details>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

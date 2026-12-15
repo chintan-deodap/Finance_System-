@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">Upload Invoices</h1>
+  <a href="/upload/shipments" class="text-sm text-indigo-700 hover:underline">Import ShipPanel bookings →</a>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <form method="post" action="/upload" enctype="multipart/form-data" class="bg-white rounded-lg shadow-sm border border-slate-200 p-5 space-y-4 lg:col-span-1">
+    <p class="text-sm text-slate-600">One upload for <b>all couriers</b>. Drop every invoice file for the month (xlsx / xls / csv); each sheet's courier is detected from its headers, rows are normalised and reconciled in one run.</p>
+    <label class="block text-sm">Invoice period (YYYY-MM)<input name="period" required pattern="\d{4}-\d{2}" placeholder="2026-09" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block text-sm">Label (optional)<input name="label" placeholder="September invoices" class="mt-1 w-full border rounded px-3 py-2"></label>
+    <label class="block text-sm">Files<input name="files" type="file" multiple required accept=".xlsx,.xls,.csv" class="mt-1 w-full text-sm"></label>
+    <button class="w-full bg-slate-900 text-white rounded py-2">Upload &amp; reconcile</button>
+    <p class="text-xs text-slate-500">Bookings must be imported first for weight disputes; rows without a booking are reported separately as “booking data unavailable”.</p>
+  </form>
+  <section class="bg-white rounded-lg shadow-sm border border-slate-200 lg:col-span-2">
+    <div class="px-4 py-3 border-b font-medium">Recent uploads</div>
+    <table class="w-full text-sm">
+      <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">File</th><th class="text-left px-2 py-2">Run</th><th class="text-left px-2 py-2">Status</th><th class="text-right px-2 py-2">Rows</th><th class="text-left px-2 py-2">Couriers detected</th><th class="text-left px-2 py-2">Uploaded</th></tr></thead>
+      <tbody>
+      {% for u in recent %}
+        <tr class="border-t align-top">
+          <td class="px-4 py-1.5">{{ u.filename }} {% if u.duplicate_of_id %}{{ "duplicate file"|badge("bg-red-100 text-red-800") }}{% endif %}</td>
+          <td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/upload/runs/{{ u.run_id }}">#{{ u.run_id }}</a></td>
+          <td class="px-2 py-1.5">{{ u.status|badge }}</td>
+          <td class="px-2 py-1.5 text-right">{{ "{:,}".format(u.row_count) }}</td>
+          <td class="px-2 py-1.5 text-xs">{% for c, n in u.couriers_detected.items() %}<span class="inline-block mr-1 px-1.5 rounded bg-slate-100">{{ c }}: {{ n }}</span>{% endfor %}</td>
+          <td class="px-2 py-1.5 text-xs">{{ u.created_at|dt }}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Nothing uploaded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

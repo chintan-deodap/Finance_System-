@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Settings</h1>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <section class="bg-white rounded-lg border border-slate-200">
+    <div class="px-4 py-3 border-b font-medium">Configuration (from environment / .env — read-only here)</div>
+    <table class="w-full text-sm">{% for k, v in info.items() %}<tr class="border-t"><td class="px-4 py-1.5 text-slate-500 whitespace-nowrap">{{ k }}</td><td class="px-2 py-1.5 font-mono text-xs">{{ v }}</td></tr>{% endfor %}</table>
+    <div class="px-4 py-3 border-t text-xs text-slate-500">Data: {{ "{:,}".format(counts.shipments) }} shipments ({{ "{:,}".format(counts.synthetic) }} synthetic test data) · {{ counts.runs }} runs · {{ counts.users }} users. Quick links: <a class="text-indigo-700" href="/emails/schedule">schedule</a> · <a class="text-indigo-700" href="/ratecards">rate cards</a> · <a class="text-indigo-700" href="/admin">raw admin</a></div>
+  </section>
+  <section class="bg-white rounded-lg border border-slate-200">
+    <div class="px-4 py-3 border-b font-medium">Users</div>
+    <table class="w-full text-sm"><thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">Email</th><th class="text-left px-2 py-2">Name</th><th class="text-left px-2 py-2">Role</th><th class="text-left px-2 py-2">Active</th></tr></thead>
+    <tbody>{% for u in users %}<tr class="border-t"><td class="px-4 py-1.5">{{ u.email }}</td><td class="px-2 py-1.5">{{ u.name }}</td><td class="px-2 py-1.5">{{ u.role }}</td><td class="px-2 py-1.5">{{ 'yes' if u.is_active else 'no' }}</td></tr>{% endfor %}</tbody></table>
+    {% if user.role == 'admin' %}
+    <form method="post" action="/settings/users" class="px-4 py-3 border-t grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
+      <input name="email" type="email" placeholder="email" required class="border rounded px-2 py-1.5"><input name="name" placeholder="name" class="border rounded px-2 py-1.5"><input name="password" type="password" placeholder="password (new / reset)" class="border rounded px-2 py-1.5">
+      <select name="role" class="border rounded px-2 py-1.5"><option value="finance">finance</option><option value="admin">admin</option><option value="viewer">viewer</option></select>
+      <button class="bg-slate-900 text-white rounded px-3 py-1.5">Add / update</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

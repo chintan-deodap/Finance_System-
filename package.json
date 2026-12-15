@@ -1,0 +1,19 @@
+{
+  "name": "finance-system",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DeoDap Finance System: FastAPI backend (courier invoice extraction) + React frontend, run locally.",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node scripts/test-all.mjs",
+    "test:backend": "node scripts/test-all.mjs backend",
+    "test:frontend": "node scripts/test-all.mjs frontend",
+    "test:integration": "node scripts/integration.mjs",
+    "test:dev": "node scripts/smoke-dev.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

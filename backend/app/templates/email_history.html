@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4"><h1 class="text-2xl font-semibold">Email sent history</h1>
+  <form method="get" action="/emails/history" class="flex gap-2 text-sm ml-auto">
+    <select name="courier" class="border rounded px-2 py-1.5"><option value="">All couriers</option>{% for code, name in couriers.items() %}<option value="{{ code }}" {% if courier == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <select name="status" class="border rounded px-2 py-1.5"><option value="">Any status</option>{% for s in ["sent","dry_run","skipped","failed"] %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <button class="bg-slate-900 text-white rounded px-3 py-1.5">Filter</button>
+  </form>
+</div>
+<div class="bg-white rounded-lg border border-slate-200 overflow-x-auto"><div class="px-4 py-2 text-xs text-slate-500">{{ total }} entries · page {{ page }}/{{ pages }}</div>{% include "partials/email_log_table.html" %}
+{% if pages > 1 %}<div class="px-4 py-2 flex gap-3 text-sm border-t">{% if page > 1 %}<a href="/emails/history?courier={{ courier }}&status={{ status }}&page={{ page - 1 }}" class="text-indigo-700">← prev</a>{% endif %}{% if page < pages %}<a href="/emails/history?courier={{ courier }}&status={{ status }}&page={{ page + 1 }}" class="text-indigo-700">next →</a>{% endif %}</div>{% endif %}</div>
+{% endblock %}

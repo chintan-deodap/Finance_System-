@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or app_name }} · {{ app_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { navy: { 950: '#081a33', 900: '#0d2444', 800: '#14305a', 700: '#1c3d70', 600: '#28508f' } },
+      fontFamily: { sans: ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'Roboto', 'Arial', 'sans-serif'] },
+    } } };
+  </script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-slate-100 text-slate-800 text-sm antialiased min-h-screen" hx-boost="false">
+{# Sidebar: (href, label, Heroicons-outline path, [path prefixes that highlight it], not_built) #}
+{% set nav = [
+  ("/", "Dashboard", "M3 12l9-9 9 9M5 10v10h4v-6h6v6h4V10", ["/"], False),
+  ("/extract", "Extract Invoices", "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm9 3v6m0 0l-3-3m3 3l3-3", ["/extract"], False),
+  ("/courier-invoices", "Courier Invoices", "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.6a1 1 0 01.7.3l5.4 5.4a1 1 0 01.3.7V19a2 2 0 01-2 2z", ["/courier-invoices"], False),
+  ("/results", "Reconciliation", "M9 17v-6m4 6V7m4 10v-3M4 21h16a1 1 0 001-1V4a1 1 0 00-1-1H4a1 1 0 00-1 1v16a1 1 0 001 1z", ["/results", "/upload"], False),
+  ("/disputes", "Disputes", "M12 9v4m0 4h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z", ["/disputes"], False),
+  ("/payments", "Vendor Payments", "M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z", ["/payments"], False),
+  ("/profitability", "Profitability", "M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z", ["/profitability"], True),
+  ("/loss-making-products", "Loss-Making Products", "M13 17h8m0 0V9m0 8l-8-8-4 4-6-6", ["/loss-making-products"], True),
+  ("/ratecards", "Courier Rates", "M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z", ["/ratecards"], False),
+  ("/dimensions", "Dimensions", "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4", ["/dimensions"], True),
+  ("/extract/history", "Upload History", "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z", ["/extract/history"], False),
+  ("/logs?tab=audit", "Audit Log", "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4", ["/logs"], False),
+  ("/settings", "Settings", "M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 002.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 001 2.6c1.8.4 1.8 3 0 3.4a1.7 1.7 0 00-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 00-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 00-2.6-1c-1.5.9-3.3-.9-2.4-2.4a1.7 1.7 0 00-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 001-2.6c-.9-1.6.9-3.3 2.4-2.4a1.7 1.7 0 002.6-1.1zM15 12a3 3 0 11-6 0 3 3 0 016 0z", ["/settings"], False),
+] %}
+{# Existing tools that are not in the main list, kept reachable under "More". #}
+{% set more = [
+  ("/upload", "Recon upload", ["/upload"]),
+  ("/upload/shipments", "Import bookings", ["/upload/shipments"]),
+  ("/emails", "Courier emails", ["/emails"]),
+  ("/couriers", "Couriers", ["/couriers"]),
+] %}
+{# Highlight the item whose prefix is the longest match for the current path. #}
+{% set path = request.url.path %}
+{% set ns = namespace(best="", best_len=-1) %}
+{% for href, _, _, prefixes, _ in nav %}{% for p in prefixes %}
+  {% if (path == p or (p != "/" and path.startswith(p ~ "/"))) and p|length > ns.best_len %}{% set ns.best = href %}{% set ns.best_len = p|length %}{% endif %}
+{% endfor %}{% endfor %}
+{% set ms = namespace(best="", best_len=-1) %}
+{% for href, _, prefixes in more %}{% for p in prefixes %}
+  {% if (path == p or path.startswith(p ~ "/")) and p|length > ms.best_len and p|length > ns.best_len %}{% set ms.best = href %}{% set ms.best_len = p|length %}{% endif %}
+{% endfor %}{% endfor %}
+{% if ms.best %}{% set ns.best = "" %}{% endif %}
+
+{% if user %}
+<div class="min-h-screen lg:flex">
+  <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-black/40 lg:hidden" onclick="document.getElementById('sidebar').classList.add('-translate-x-full');this.classList.add('hidden')"></div>
+
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform bg-navy-900 text-slate-300 flex flex-col">
+    <a href="/" class="flex items-center gap-2.5 px-4 h-14 border-b border-white/10 shrink-0">
+      <span class="grid place-items-center w-8 h-8 rounded-md bg-blue-500 text-white text-xs font-bold tracking-wide">DD</span>
+      <span class="leading-tight"><span class="block text-[13px] font-semibold text-white">DeoDap Finance</span><span class="block text-[11px] text-blue-200/70">Courier reconciliation</span></span>
+    </a>
+    <nav class="flex-1 overflow-y-auto px-2.5 py-3 text-[13px]" aria-label="Main">
+      <ul class="space-y-0.5">
+      {% for href, label, icon, _, soon in nav %}
+        {% set on = (href == ns.best) %}
+        <li><a href="{{ href }}" {% if on %}aria-current="page"{% endif %} class="group flex items-center gap-2.5 rounded-md px-2.5 py-[7px] {% if on %}bg-blue-600 text-white font-medium shadow-sm{% else %}text-slate-300 hover:bg-white/5 hover:text-white{% endif %}">
+          <svg class="w-[18px] h-[18px] shrink-0 {% if on %}text-white{% else %}text-slate-400 group-hover:text-slate-200{% endif %}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>
+          <span class="truncate">{{ label }}</span>
+          {% if soon %}<span class="ml-auto text-[10px] uppercase tracking-wide rounded px-1.5 py-px {% if on %}bg-white/20 text-white{% else %}bg-white/5 text-slate-400{% endif %}" title="Not built yet">soon</span>{% endif %}
+        </a></li>
+      {% endfor %}
+      </ul>
+      <details class="mt-4 group/more" {% if ms.best %}open{% endif %}>
+        <summary class="list-none cursor-pointer select-none px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-300 flex items-center gap-1">
+          <svg class="w-3 h-3 transition-transform group-open/more:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg> More tools
+        </summary>
+        <ul class="mt-1 space-y-0.5">
+        {% for href, label, _ in more %}
+          <li><a href="{{ href }}" class="block rounded-md pl-8 pr-2.5 py-1.5 {% if href == ms.best %}bg-blue-600 text-white font-medium{% else %}text-slate-400 hover:bg-white/5 hover:text-white{% endif %}">{{ label }}</a></li>
+        {% endfor %}
+        {% if user.role == 'admin' %}<li><a href="/admin" class="block rounded-md pl-8 pr-2.5 py-1.5 text-slate-400 hover:bg-white/5 hover:text-white">Admin (read-only)</a></li>{% endif %}
+        </ul>
+      </details>
+    </nav>
+    <div class="shrink-0 border-t border-white/10 px-3 py-3 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="grid place-items-center w-7 h-7 rounded-full bg-navy-700 text-blue-100 font-semibold uppercase">{{ (user.name or user.email)[:1] }}</span>
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-slate-200">{{ user.name or user.email }}</div>
+          <div class="text-slate-500 capitalize">{{ user.role }}</div>
+        </div>
+        <a href="/logout" title="Log out" aria-label="Log out" class="p-1.5 rounded hover:bg-white/10 hover:text-white">
+          <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex-1 min-w-0 lg:ml-60 flex flex-col min-h-screen">
+    <header class="sticky top-0 z-20 h-14 bg-white border-b border-slate-200 flex items-center gap-3 px-4 lg:px-6">
+      <button type="button" aria-label="Open menu" onclick="document.getElementById('sidebar').classList.remove('-translate-x-full');document.getElementById('sidebar-backdrop').classList.remove('hidden')" class="lg:hidden -ml-1 p-1.5 rounded text-slate-600 hover:bg-slate-100">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="min-w-0 text-[13px] text-slate-500 truncate"><span class="hidden sm:inline">Finance Panel</span><span class="hidden sm:inline mx-1.5 text-slate-300">/</span><span class="font-medium text-slate-800">{{ title or "" }}</span></div>
+      <div class="ml-auto flex items-center gap-2 text-[11px]">
+        <span class="hidden md:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600" title="Runs on this PC only; nothing is deployed"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>Local</span>
+        {% if not email_sending_enabled %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600" title="EMAIL_SENDING_ENABLED=false: no real emails can be sent"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Email sending off</span>
+        {% else %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-green-800"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>Email sending on</span>
+        {% endif %}
+      </div>
+    </header>
+    <main class="flex-1 px-4 lg:px-6 py-5">
+{% else %}
+<main class="max-w-screen-2xl mx-auto px-4 py-6">
+{% endif %}
+    {% if request.query_params.get('msg') %}
+      <div role="status" class="mb-4 text-[13px] rounded-md border px-3 py-2 {% if request.query_params.get('err') %}bg-amber-50 border-amber-200 text-amber-900{% else %}bg-green-50 border-green-200 text-green-800{% endif %}">{{ request.query_params.get('msg') }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+{% if user %}</div></div>{% endif %}
+</body>
+</html>

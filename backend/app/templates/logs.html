@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Logs</h1>
+  <a href="/logs?tab=uploads" class="text-sm px-3 py-1 rounded {% if tab != 'audit' %}bg-slate-900 text-white{% else %}bg-white border{% endif %}">Upload log</a>
+  <a href="/logs?tab=audit" class="text-sm px-3 py-1 rounded {% if tab == 'audit' %}bg-slate-900 text-white{% else %}bg-white border{% endif %}">Audit log</a>
+  <form method="get" action="/logs" class="ml-auto flex gap-2 text-sm"><input type="hidden" name="tab" value="{{ tab }}">
+    {% if tab == 'audit' %}<select name="action" class="border rounded px-2 py-1.5"><option value="">Any action</option>{% for a in actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>{% endif %}
+    <input name="q" value="{{ q }}" placeholder="search" class="border rounded px-2 py-1.5"><button class="bg-slate-900 text-white rounded px-3 py-1.5">Filter</button></form>
+</div>
+<div class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+  <div class="px-4 py-2 text-xs text-slate-500">{{ total }} entries · page {{ page }}/{{ pages }}</div>
+  {% if tab == 'audit' %}
+  <table class="w-full text-xs">
+    <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-2">When</th><th class="text-left px-2 py-2">User</th><th class="text-left px-2 py-2">Action</th><th class="text-left px-2 py-2">Entity</th><th class="text-left px-2 py-2">Detail</th><th class="text-left px-2 py-2">IP</th></tr></thead>
+    <tbody>{% for a in items %}<tr class="border-t align-top"><td class="px-4 py-1.5 whitespace-nowrap">{{ a.created_at|dt }}</td><td class="px-2 py-1.5">{{ a.user_email or 'system' }}</td><td class="px-2 py-1.5">{{ a.action|badge }}</td><td class="px-2 py-1.5">{{ a.entity_type or '' }} {{ a.entity_id or '' }}</td><td class="px-2 py-1.5 font-mono max-w-2xl truncate" title="{{ a.detail|json }}">{{ a.detail|json|truncate(220) }}</td><td class="px-2 py-1.5">{{ a.ip or '' }}</td></tr>{% else %}<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Empty.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <table class="w-full text-xs">
+    <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-2">When</th><th class="text-left px-2 py-2">Kind</th><th class="text-left px-2 py-2">File</th><th class="text-left px-2 py-2">Uploader</th><th class="text-left px-2 py-2">Run</th><th class="text-left px-2 py-2">Status</th><th class="text-right px-2 py-2">Rows</th><th class="text-left px-2 py-2">Couriers detected</th><th class="text-left px-2 py-2">Outcome</th></tr></thead>
+    <tbody>{% for u in items %}<tr class="border-t align-top"><td class="px-4 py-1.5 whitespace-nowrap">{{ u.created_at|dt }}</td><td class="px-2 py-1.5">{{ u.kind }}</td><td class="px-2 py-1.5">{{ u.filename }} {% if u.duplicate_of_id %}{{ "duplicate file"|badge("bg-red-100 text-red-800") }}{% endif %}<div class="text-slate-400">{{ u.file_sha256[:12] if u.file_sha256 else '' }}</div></td><td class="px-2 py-1.5">{{ users.get(u.uploaded_by_id, 'cli') }}</td><td class="px-2 py-1.5">{% if u.run_id %}<a class="text-indigo-700" href="/results?run_id={{ u.run_id }}">#{{ u.run_id }}</a>{% endif %}</td><td class="px-2 py-1.5">{{ u.status|badge }}</td><td class="px-2 py-1.5 text-right">{{ "{:,}".format(u.row_count) }}</td><td class="px-2 py-1.5">{% for c, n in u.couriers_detected.items() %}<span class="inline-block mr-1 px-1.5 rounded bg-slate-100">{{ c }}: {{ n }}</span>{% endfor %}</td><td class="px-2 py-1.5 text-slate-600 max-w-md">{{ u.error or u.outcome or '' }}</td></tr>{% else %}<tr><td colspan="9" class="px-4 py-6 text-center text-slate-500">Empty.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% if pages > 1 %}<div class="px-4 py-2 flex gap-3 text-sm border-t">{% if page > 1 %}<a href="/logs?tab={{ tab }}&action={{ action }}&q={{ q }}&page={{ page - 1 }}" class="text-indigo-700">← prev</a>{% endif %}{% if page < pages %}<a href="/logs?tab={{ tab }}&action={{ action }}&q={{ q }}&page={{ page + 1 }}" class="text-indigo-700">next →</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

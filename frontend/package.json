@@ -1,0 +1,30 @@
+{
+  "name": "deodap-logistics-finance",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check:seed": "node scripts/check-seed.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
+    "check:components": "node scripts/check-components.mjs",
+    "check:screens": "node scripts/check-screens.mjs",
+    "check": "npm run build && npm run check:seed && npm run check:routes && npm run check:components && npm run check:screens && npm run check:live",
+    "check:live": "node scripts/check-live.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

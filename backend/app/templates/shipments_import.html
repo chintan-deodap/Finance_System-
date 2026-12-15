@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Import ShipPanel bookings</h1>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <form method="post" action="/upload/shipments" enctype="multipart/form-data" class="bg-white rounded-lg shadow-sm border border-slate-200 p-5 space-y-4">
+    <p class="text-sm text-slate-600">The booking export is the <b>source of truth</b> for booked weight and destination. Any xlsx/csv with columns like AWB, Weight, L/W/H, Pincode, City, State, Payment mode. Existing AWBs are updated, never duplicated.</p>
+    <label class="block text-sm">File<input name="file" type="file" required accept=".xlsx,.xls,.csv" class="mt-1 w-full text-sm"></label>
+    <label class="block text-sm">Data source
+      <select name="data_source" class="mt-1 w-full border rounded px-3 py-2">
+        <option value="auto">Auto (file name containing “synthetic” = test data)</option>
+        <option value="excel">ShipPanel export (real bookings)</option>
+        <option value="synthetic">Synthetic TEST data</option>
+      </select></label>
+    <button class="w-full bg-slate-900 text-white rounded py-2">Import</button>
+    <p class="text-xs text-slate-500">Weights of 30–999 “kg” without box dimensions are kept as-is and flagged MANUAL_REVIEW, never silently converted to grams. A live read-only ShipPanel database connection can replace this later.</p>
+  </form>
+  <div class="lg:col-span-2 space-y-4">
+    {% if report %}
+      <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-4 text-sm">
+        <div class="font-medium mb-2">Import result {% if report.data_source == 'synthetic' %}{{ "SYNTHETIC TEST DATA"|badge("bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300") }}{% endif %}</div>
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2">
+          {% for k, v in [("Rows read", report.rows_read), ("Imported", report.imported), ("Updated", report.updated), ("Skipped", report.skipped), ("Grams corrected", report.grams_corrected), ("Manual review", report.manual_review)] %}
+            <div class="bg-slate-50 rounded p-2"><div class="text-xs text-slate-500">{{ k }}</div><div class="text-lg font-semibold">{{ v }}</div></div>
+          {% endfor %}
+        </div>
+        <div class="mt-3 text-xs text-slate-600">Column map: {% for f, c in report.column_map.items() %}<span class="inline-block mr-1 px-1.5 rounded bg-slate-100">{{ f }} ← {{ c }}</span>{% endfor %}</div>
+        {% if report.warnings %}<div class="mt-2 text-xs text-amber-700">{{ report.warnings|join('; ') }}</div>{% endif %}
+        {% if report.skipped_examples %}<div class="mt-2 text-xs text-slate-500">Skipped e.g. {{ report.skipped_examples|join('; ') }}</div>{% endif %}
+      </div>
+    {% elif upload and upload.error %}<div class="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3">{{ upload.error }}</div>{% endif %}
+    <section class="bg-white rounded-lg shadow-sm border border-slate-200">
+      <div class="px-4 py-3 border-b font-medium">Recent booking imports</div>
+      <table class="w-full text-sm">
+        <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">File</th><th class="text-left px-2 py-2">Status</th><th class="text-right px-2 py-2">Rows</th><th class="text-left px-2 py-2">Outcome</th><th class="text-left px-2 py-2">When</th></tr></thead>
+        <tbody>{% for u in recent %}<tr class="border-t"><td class="px-4 py-1.5">{{ u.filename }}</td><td class="px-2 py-1.5">{{ u.status|badge }}</td><td class="px-2 py-1.5 text-right">{{ u.row_count }}</td><td class="px-2 py-1.5 text-xs">{{ u.error or u.outcome }}</td><td class="px-2 py-1.5 text-xs">{{ u.created_at|dt }}</td></tr>{% else %}<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">No imports yet.</td></tr>{% endfor %}</tbody>
+      </table>
+    </section>
+  </div>
+</div>
+{% endblock %}

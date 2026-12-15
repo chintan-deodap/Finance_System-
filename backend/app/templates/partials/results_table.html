@@ -1,0 +1,36 @@
+<div class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+  <div class="px-4 py-2 text-xs text-slate-500 flex justify-between"><span>{{ "{:,}".format(total) }} rows</span><span>page {{ f.page }} / {{ pages }}</span></div>
+  <table class="w-full text-xs">
+    <thead class="bg-slate-50 text-slate-600 uppercase"><tr>
+      <th class="text-left px-2 py-2">Courier</th><th class="text-left px-2 py-2">AWB</th><th class="text-left px-2 py-2">Service / leg</th>
+      <th class="text-right px-2 py-2">Booked → slab</th><th class="text-right px-2 py-2">Billed → slab</th><th class="text-left px-2 py-2">Zone billed → expected</th>
+      <th class="text-right px-2 py-2">Billed</th><th class="text-right px-2 py-2">Expected</th><th class="text-right px-2 py-2">Over</th><th class="text-right px-2 py-2">%</th>
+      <th class="text-left px-2 py-2">Dispute</th><th class="text-left px-2 py-2">Flags</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="border-t hover:bg-slate-50 {% if r.is_credit %}text-slate-500 italic{% endif %}">
+        <td class="px-2 py-1 whitespace-nowrap">{{ r.courier_code }}</td>
+        <td class="px-2 py-1 font-mono whitespace-nowrap">{{ r.awb }}</td>
+        <td class="px-2 py-1 whitespace-nowrap">{{ (r.service or '')[:22] }} <span class="text-slate-400">{{ r.leg }}</span></td>
+        <td class="px-2 py-1 text-right whitespace-nowrap">{{ r.booked_weight_kg|num }} → {{ r.expected_slab_kg|num }}</td>
+        <td class="px-2 py-1 text-right whitespace-nowrap {% if r.weight_overbilled_kg and r.weight_overbilled_kg > 0 %}text-red-700 font-medium{% endif %}">{{ r.billed_weight_kg|num }} → {{ r.billed_slab_kg|num }}</td>
+        <td class="px-2 py-1 whitespace-nowrap">{{ r.billed_zone or '–' }} → {{ r.zone_override or r.expected_zone or '–' }}{% if r.zone_override %} <span class="text-indigo-700">(override)</span>{% endif %}</td>
+        <td class="px-2 py-1 text-right whitespace-nowrap">{{ r.billed_amount|inr }}</td>
+        <td class="px-2 py-1 text-right whitespace-nowrap">{{ r.expected_amount|inr }}</td>
+        <td class="px-2 py-1 text-right whitespace-nowrap font-medium">{{ r.amount_overbilled|inr }}</td>
+        <td class="px-2 py-1 text-right">{{ r.severity|badge }} {{ r.overcharge_pct|pct }}</td>
+        <td class="px-2 py-1">{% if r.dispute_type != 'none' %}{{ r.dispute_type|badge("bg-rose-100 text-rose-800") }}{% else %}<span class="text-slate-400">–</span>{% endif %}</td>
+        <td class="px-2 py-1">{{ r.flags|flags }}</td>
+        <td class="px-2 py-1"><button hx-get="/results/row/{{ r.id }}" hx-target="#row-modal" hx-swap="innerHTML" class="text-indigo-700 hover:underline">detail</button></td>
+      </tr>
+    {% else %}<tr><td colspan="13" class="px-4 py-8 text-center text-slate-500">No rows match.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if pages > 1 %}
+  <div class="px-4 py-2 flex gap-3 text-sm border-t">
+    {% if f.page > 1 %}<a href="/results?{{ qs }}&page={{ f.page - 1 }}" class="text-indigo-700 hover:underline">← prev</a>{% endif %}
+    {% if f.page < pages %}<a href="/results?{{ qs }}&page={{ f.page + 1 }}" class="text-indigo-700 hover:underline">next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>

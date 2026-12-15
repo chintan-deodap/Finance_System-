@@ -1,0 +1,31 @@
+{% if not prog.done %}
+{# Polls every 2 s until the background extraction finishes. Steps mirror the progress messages set by run_extraction. #}
+{% set steps = [(5, "Files received"), (6, "Reading & detecting couriers"), (78, "Checking duplicate lines"), (80, "Writing courier-wise Excel files"), (92, "Writing combined workbook"), (97, "Zipping")] %}
+<div hx-get="/extract/jobs/{{ job_id }}/status" hx-trigger="every 2s" hx-swap="outerHTML">
+  <div class="bg-white rounded-lg border border-slate-200 p-5" role="status" aria-live="polite">
+    <div class="flex items-center gap-3 mb-2">
+      <svg class="w-5 h-5 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"/></svg>
+      <span class="font-medium text-slate-900">Extracting…</span><span class="text-slate-500 text-[13px]">{{ prog.msg }}</span>
+      <span class="ml-auto font-semibold tabular-nums text-slate-700">{{ prog.pct }}%</span>
+    </div>
+    <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-2.5 rounded-full bg-blue-600 transition-all duration-500" style="width: {{ prog.pct }}%"></div></div>
+    <ol class="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-[13px]">
+      {% for at, label in steps %}
+        {% set nxt = steps[loop.index][0] if not loop.last else 100 %}
+        {% set state = "done" if prog.pct >= nxt else ("now" if prog.pct >= at else "todo") %}
+        <li class="flex items-center gap-2 {% if state == 'todo' %}text-slate-400{% elif state == 'now' %}text-blue-700 font-medium{% else %}text-slate-700{% endif %}">
+          {% if state == "done" %}<svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+          {% elif state == "now" %}<span class="w-4 h-4 grid place-items-center"><span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span></span>
+          {% else %}<span class="w-4 h-4 grid place-items-center"><span class="w-2 h-2 rounded-full bg-slate-300"></span></span>{% endif %}
+          {{ label }}
+        </li>
+      {% endfor %}
+    </ol>
+    <div class="mt-4 text-xs text-slate-500">Files: {{ s.inputs|join(', ') }}</div>
+  </div>
+</div>
+{% elif s.status == 'failed' %}
+<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 text-[13px]" role="alert">Extraction failed: {{ s.error }}</div>
+{% else %}
+{% with s=s, job_id=job_id, compact=False %}{% include "partials/extract_result.html" %}{% endwith %}
+{% endif %}

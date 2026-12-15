@@ -1,0 +1,79 @@
+# =====================================================================
+# Finance_System - files that must NEVER be committed (public repo)
+# =====================================================================
+
+# ---- Secrets, passwords, API keys, tokens --------------------------
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets/
+credentials*.json
+*token*.json
+test-accounts.txt
+
+# ---- Databases (contain invoices, bookings, users) -----------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+
+# ---- Business and customer data ------------------------------------
+# Uploaded invoices, extraction results, exports, e-mail attachments, backups
+# (only the backend's data folder: frontend/src/data is source code)
+/backend/data/
+/data/
+**/uploads/
+**/exports/
+**/attachments/
+**/backups/
+*.bak
+*.zip
+
+# Real courier invoices and files built from them (AWBs, customer data)
+backend/sample_data/
+
+# ---- Logs ----------------------------------------------------------
+*.log
+logs/
+last_extract_job.txt
+
+# ---- Python --------------------------------------------------------
+backend/.venv/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Node / frontend -----------------------------------------------
+node_modules/
+frontend/dist/
+dist/
+*.tsbuildinfo
+.vite/
+
+# ---- Editors and OS ------------------------------------------------
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

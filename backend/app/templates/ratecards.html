@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-semibold">Rate Cards</h1>
+  {% if n_provisional %}<span class="text-xs px-2 py-1 rounded bg-orange-100 text-orange-900 border border-orange-300">{{ n_provisional }} active card(s) are PROVISIONAL — inferred from invoices, not verified against contracts</span>{% endif %}
+</div>
+<div class="space-y-4">
+{% for c in couriers %}
+  <section class="bg-white rounded-lg border border-slate-200">
+    <div class="px-4 py-3 border-b flex items-center gap-3"><span class="font-medium">{{ c.name }}</span><span class="text-xs text-slate-500">{{ c.code }}</span><a href="/ratecards/new?courier_id={{ c.id }}" class="ml-auto text-sm text-indigo-700 hover:underline">+ new card</a></div>
+    <table class="w-full text-sm">
+      <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left px-4 py-2">Name</th><th class="text-left px-2 py-2">Service pattern</th><th class="text-left px-2 py-2">Model</th><th class="text-left px-2 py-2">Zones</th><th class="text-left px-2 py-2">Extras</th><th class="text-left px-2 py-2">Status</th><th class="text-left px-2 py-2">Effective</th><th></th></tr></thead>
+      <tbody>
+      {% for rc in c.rate_cards|sort(attribute='id') %}
+        <tr class="border-t {% if not rc.is_active %}text-slate-400{% endif %}">
+          <td class="px-4 py-1.5">{{ rc.name }}</td>
+          <td class="px-2 py-1.5 font-mono text-xs">{{ rc.service_pattern or '(default)' }}</td>
+          <td class="px-2 py-1.5">{{ rc.price_model }}</td>
+          <td class="px-2 py-1.5 text-xs">{{ rc.config.get('zones', {}).keys()|join(', ') }}</td>
+          <td class="px-2 py-1.5 text-xs">GST {{ rc.extras.get('gst_pct', 18) }}% · fuel {{ rc.extras.get('fuel_surcharge_pct', 0) }}% · COD {{ rc.extras.get('cod_fee', {}).get('flat', 0) }}/{{ rc.extras.get('cod_fee', {}).get('pct', 0) }}% · RTO {{ rc.extras.get('rto', {}).get('mode', 'multiplier') }}</td>
+          <td class="px-2 py-1.5">{% if not rc.is_active %}{{ "inactive"|badge }}{% elif rc.is_verified %}{{ "VERIFIED"|badge("bg-green-100 text-green-800 border border-green-300") }}<div class="text-[10px] text-slate-500">{{ rc.verified_by }} · {{ rc.verified_at|dt }}</div>{% else %}{{ "PROVISIONAL"|badge("bg-orange-100 text-orange-900 border border-orange-300") }}{% endif %}</td>
+          <td class="px-2 py-1.5 text-xs">{{ rc.effective_from|dt if rc.effective_from else 'any' }} → {{ rc.effective_to|dt if rc.effective_to else 'open' }}</td>
+          <td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/ratecards/{{ rc.id }}">view / edit</a></td>
+        </tr>
+      {% else %}<tr><td colspan="8" class="px-4 py-3 text-slate-500">No rate card: rows for this courier get NO_RATE_CARD and are never disputed.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

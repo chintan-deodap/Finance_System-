@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center gap-3 mb-4"><h1 class="text-2xl font-semibold">{{ c.name or 'New courier' }}</h1><a href="/couriers" class="ml-auto text-sm text-indigo-700 hover:underline">← couriers</a></div>
+<form method="post" action="/couriers/save" class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+  <input type="hidden" name="courier_id" value="{{ c.id or 0 }}">
+  <label class="block">Code<input name="code" value="{{ c.code }}" required class="mt-1 w-full border rounded px-3 py-2 font-mono"></label>
+  <label class="block">Name<input name="name" value="{{ c.name }}" required class="mt-1 w-full border rounded px-3 py-2"></label>
+  <label class="block md:col-span-2">Detection signature (JSON: required_headers, any_headers, text_keywords, filename_keywords, courier_column_values)<textarea name="detection_signature" rows="6" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ c.detection_signature|json }}</textarea></label>
+  <label class="block md:col-span-2">Column mapping (JSON: canonical field → list of header synonyms, normalised lower-case)<textarea name="column_mapping" rows="12" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ c.column_mapping|json }}</textarea></label>
+  <label class="block md:col-span-2">Unit config (JSON: weight_unit, compare_basis, zone_map, zone_rules, leg_rules, cod_rules, multi_row, derived, passthrough_fields, awb_regex)<textarea name="unit_config" rows="14" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ c.unit_config|json }}</textarea></label>
+  <label class="block">Contacts (JSON)<textarea name="contacts" rows="4" class="mt-1 w-full border rounded px-3 py-2 font-mono text-xs">{{ c.contacts|json }}</textarea></label>
+  <label class="block">Notes<textarea name="notes" rows="4" class="mt-1 w-full border rounded px-3 py-2">{{ c.notes or '' }}</textarea></label>
+  <label class="flex items-center gap-2"><input type="checkbox" name="is_active" {% if c.is_active or not c.id %}checked{% endif %}> active (detected and reconciled)</label>
+  <div class="flex justify-end"><button class="bg-slate-900 text-white rounded px-4 py-2">Save</button></div>
+</form>
+{% endblock %}

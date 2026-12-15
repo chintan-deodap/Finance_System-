@@ -1,0 +1,4 @@
+AWB Code,Order ID,Courier,Applied Weight,Freight Cost (Exclusive GST),GST,Billing Amount (Inclusive GST),Forward charges,RTO Charges,COD Charges,Shipping City,Shipping State,Shipping Pincode,Payment Method,Zone,Description,Pickup Pincode,Awb Assigned Date,Awb Status,Order Value
+SAMPLESR0001,ORDER-4001,Delhivery 250gm,0.25,25.0,4.5,29.5,25.0,0.0,0.0,Pune,Maharashtra,411001,prepaid,z_d,Forward charges,360003,2026-11-03,DELIVERED,159
+SAMPLESR0002,ORDER-4002,Xpressbees Surface 0.5kg,0.5,46.0,8.28,54.28,28.0,0.0,18.0,Ahmedabad,Gujarat,380001,cod,z_b,Forward charges,360003,2026-11-04,DELIVERED,499
+SAMPLESR0003,ORDER-4003,Delhivery 250gm,0.25,50.0,9.0,59.0,25.0,25.0,0.0,Jaipur,Rajasthan,302001,prepaid,z_d,RTO charges,360003,2026-11-05,RTO DELIVERED,249

@@ -1,0 +1,4 @@
+/* project-specific overrides; Tailwind via CDN for now */
+.sev-red { background: #fee2e2; color: #991b1b; }
+.sev-orange { background: #ffedd5; color: #9a3412; }
+.sev-green { background: #dcfce7; color: #166534; }

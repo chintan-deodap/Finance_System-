@@ -1,0 +1,14 @@
+<table class="w-full text-xs">
+  <thead class="bg-slate-50 text-slate-600 uppercase"><tr><th class="text-left px-4 py-2">When</th><th class="text-left px-2 py-2">Courier</th><th class="text-left px-2 py-2">Run</th><th class="text-left px-2 py-2">Trigger</th><th class="text-left px-2 py-2">Status</th><th class="text-left px-2 py-2">Recipients</th><th class="text-left px-2 py-2">Subject</th><th class="text-right px-2 py-2">Disputes</th><th class="text-right px-2 py-2">Amount</th><th class="text-left px-2 py-2">Attachment</th><th class="text-left px-2 py-2">Error / note</th></tr></thead>
+  <tbody>
+  {% for l in logs %}
+    <tr class="border-t align-top">
+      <td class="px-4 py-1.5 whitespace-nowrap">{{ l.created_at|dt }}</td><td class="px-2 py-1.5">{{ l.courier_code }}</td><td class="px-2 py-1.5">#{{ l.run_id }}</td>
+      <td class="px-2 py-1.5">{{ l.triggered_by }}{% if l.dry_run %} (dry)</td>{% else %}</td>{% endif %}
+      <td class="px-2 py-1.5">{{ l.status|badge }}</td><td class="px-2 py-1.5">{{ l.recipients|join(', ') }}{% if l.cc %} <span class="text-slate-400">cc {{ l.cc|join(', ') }}</span>{% endif %}</td>
+      <td class="px-2 py-1.5 max-w-xs truncate">{{ l.subject }}</td><td class="px-2 py-1.5 text-right">{{ l.dispute_count }}</td><td class="px-2 py-1.5 text-right">{{ l.disputed_amount|inr }}</td>
+      <td class="px-2 py-1.5"><a class="text-indigo-700 hover:underline" href="/emails/attachment/{{ l.id }}">{{ l.attachment_name }}</a></td><td class="px-2 py-1.5 text-slate-600">{{ l.error or '' }}</td>
+    </tr>
+  {% else %}<tr><td colspan="11" class="px-4 py-6 text-center text-slate-500">Nothing logged.</td></tr>{% endfor %}
+  </tbody>
+</table>

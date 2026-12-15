@@ -1,0 +1,97 @@
+{# Result of one finished extraction run. Expects `s` (summary.json dict) and `job_id`. Optional `compact` hides the per-file table. #}
+{% import "partials/ui.html" as ui %}
+{% set t = s.totals %}
+{% set avail = s.get('files_available') %}
+{% set base = "/extract/jobs/" ~ job_id ~ "/download/" %}
+
+{% if s.get('skipped_already_extracted') or s.get('skipped_same_upload') or s.get('reextraction_of') %}
+<div class="mb-3 text-[13px] rounded-md border border-blue-200 bg-blue-50 text-blue-900 px-3 py-2 space-y-0.5">
+  {% for d in s.get('skipped_already_extracted', []) %}<div>Not processed again: <b>{{ d.file }}</b> was already extracted in <a class="underline" href="/extract/jobs/{{ d.job_id }}">{{ d.job_id }}</a>.</div>{% endfor %}
+  {% for d in s.get('skipped_same_upload', []) %}<div>Selected twice, processed once: {{ d }}</div>{% endfor %}
+  {% if s.get('reextraction_of') %}<div>This run is a deliberate re-extraction of {{ s.reextraction_of|join(', ') }}.</div>{% endif %}
+</div>
+{% endif %}
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+  {{ ui.stat("Uploaded files", t.files, (t.get('sheets', t.files) ~ " sheet(s) read") ~ ((" · " ~ s.skipped_already_extracted|length ~ " skipped") if s.get('skipped_already_extracted') else ""), "blue", ui.ICON_FILES) }}
+  {{ ui.stat("Detected couriers", t.couriers, s.couriers|map(attribute='name')|join(', '), "indigo", ui.ICON_TRUCK) }}
+  {{ ui.stat("Extracted rows", "{:,}".format(t.get('successful', t.records)), "ignored " ~ "{:,}".format(t.get('ignored', 0)) ~ " · duplicates removed " ~ "{:,}".format(t.get('duplicates_removed', 0)), "green", ui.ICON_ROWS) }}
+  {{ ui.stat("Failed rows", "{:,}".format(t.failed), ("see “Failed rows” sheet" if t.failed else "none"), "red" if t.failed else "slate", ui.ICON_ALERT) }}
+</div>
+
+<div class="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+  {% if s.get('inputs_unchanged') is sameas true %}<span class="inline-flex items-center gap-1 text-green-700"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>Original invoice files unchanged (SHA-256 re-checked after extraction)</span>
+  {% elif s.get('inputs_changed') %}<span class="text-red-700">Input files changed during extraction: {{ s.inputs_changed|join(', ') }}</span>{% endif %}
+  {% if t.get('duplicates_removed') %}<span class="text-amber-800">{{ t.duplicates_removed }} line(s) repeated from another uploaded file were kept once (see “Duplicate rows” sheets)</span>{% endif %}
+  {% if t.get('in_file_duplicates') %}<span class="text-amber-800">{{ t.in_file_duplicates }} identical line(s) inside one file kept and flagged DUPLICATE_LINE_IN_FILE</span>{% endif %}
+</div>
+
+<section class="bg-white rounded-lg border border-slate-200 mb-4 overflow-hidden">
+  <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2">
+    <div>
+      <h2 class="font-semibold text-slate-900">Courier-wise files</h2>
+      <p class="text-xs text-slate-500">One Excel file per courier: Summary, Extracted, Original (unchanged), Failed rows and Duplicate rows sheets.</p>
+    </div>
+    <div class="ml-auto flex flex-wrap gap-2">
+      {% if avail is none or s.combined_file in avail %}{{ ui.btn(base ~ s.combined_file, "Combined workbook", title=s.combined_file) }}{% endif %}
+      {% if avail is none or s.zip_file in avail %}{{ ui.btn(base ~ s.zip_file, "Download everything (.zip)", primary=True, title=s.zip_file) }}{% endif %}
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+  <table class="w-full text-[13px]">
+    <thead class="bg-slate-50 text-[11px] text-slate-500 uppercase tracking-wide"><tr>
+      <th class="text-left px-4 py-2 font-medium">Courier</th><th class="text-left px-3 py-2 font-medium">Source file(s)</th>
+      <th class="text-right px-3 py-2 font-medium">Extracted</th><th class="text-right px-3 py-2 font-medium">Ignored</th><th class="text-right px-3 py-2 font-medium">Failed</th>
+      <th class="text-right px-3 py-2 font-medium">Duplicates removed</th><th class="text-right px-3 py-2 font-medium">Billed total</th><th class="text-left px-3 py-2 font-medium">Control check</th><th class="px-3 py-2"><span class="sr-only">Download</span></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for c in s.couriers %}
+      <tr class="align-top hover:bg-slate-50/60">
+        <td class="px-4 py-2.5"><div class="font-medium text-slate-900">{{ c.name }}</div><div class="text-[11px] text-slate-400 font-mono">{{ c.code }}</div></td>
+        <td class="px-3 py-2.5 text-xs">{{ c.source_files|join(', ') }}{% if c.invoice_nos %}<div class="text-slate-500">Invoice {{ c.invoice_nos|join(', ') }}</div>{% endif %}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums font-medium text-green-700" title="{{ '{:,}'.format(c.source_lines) }} source lines">{{ "{:,}".format(c.records) }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums text-slate-500" title="blank, totals or notes rows">{{ c.ignored }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums {% if c.failed %}text-red-700 font-semibold{% else %}text-slate-500{% endif %}">{{ c.failed }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums {% if c.get('duplicates_removed') %}text-amber-700{% else %}text-slate-500{% endif %}">{{ c.get('duplicates_removed', 0) }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums">{{ c.billed_total|inr }}</td>
+        <td class="px-3 py-2.5">{{ ui.pill("match" if c.control_ok else "mismatch") }}<div class="text-[11px] text-slate-500 mt-0.5">invoice {{ c.control_original_total|inr }}</div></td>
+        <td class="px-3 py-2.5 text-right">{% if avail is none or c.file in avail %}{{ ui.btn(base ~ c.file, "Excel", small=True, title=c.file) }}<div class="text-[10px] text-slate-400 mt-0.5 font-mono">{{ c.file }}</div>{% else %}<span class="text-xs text-slate-400">file not on disk</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot class="bg-slate-50 border-t border-slate-200 font-medium text-[13px]"><tr>
+      <td class="px-4 py-2" colspan="2">Total · {{ t.couriers }} courier(s)</td>
+      <td class="px-3 py-2 text-right tabular-nums">{{ "{:,}".format(t.get('successful', t.records)) }}</td><td class="px-3 py-2 text-right tabular-nums">{{ t.ignored }}</td>
+      <td class="px-3 py-2 text-right tabular-nums">{{ t.failed }}</td><td class="px-3 py-2 text-right tabular-nums">{{ t.get('duplicates_removed', 0) }}</td>
+      <td class="px-3 py-2 text-right tabular-nums">{{ t.billed|inr }}</td><td colspan="2"></td></tr></tfoot>
+  </table>
+  </div>
+  <div class="px-4 py-2 border-t border-slate-200 text-[11px] text-slate-500">Extracted = one row per AWB line (Amazon's charge lines are combined per AWB, so it has more source lines). Control check: the extracted billed total equals the invoice's own amount column.</div>
+</section>
+
+{% if not compact %}
+<section class="bg-white rounded-lg border border-slate-200 mb-4 overflow-hidden">
+  <div class="px-4 py-3 border-b border-slate-200"><h2 class="font-semibold text-slate-900">Per file and sheet</h2><p class="text-xs text-slate-500">How each uploaded file was recognised.</p></div>
+  <div class="overflow-x-auto">
+  <table class="w-full text-[13px]">
+    <thead class="bg-slate-50 text-[11px] text-slate-500 uppercase tracking-wide"><tr><th class="text-left px-4 py-2 font-medium">Source file</th><th class="text-left px-3 py-2 font-medium">Sheet</th><th class="text-left px-3 py-2 font-medium">Detected courier</th><th class="text-left px-3 py-2 font-medium">Status</th><th class="text-right px-3 py-2 font-medium">Rows processed</th><th class="text-right px-3 py-2 font-medium">Successful</th><th class="text-right px-3 py-2 font-medium">Ignored</th><th class="text-right px-3 py-2 font-medium">Failed</th><th class="text-right px-3 py-2 font-medium">Duplicates</th><th class="text-left px-3 py-2 font-medium">Detected by / note</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for f in s.files %}
+      <tr class="align-top">
+        <td class="px-4 py-2 font-medium text-slate-800">{{ f.file }}</td><td class="px-3 py-2 text-slate-600">{{ f.sheet }}</td><td class="px-3 py-2">{{ f.courier_name }}</td>
+        <td class="px-3 py-2">{{ ui.pill({"ok": "ok", "partial": "failed rows", "not recognised": "unrecognised"}.get(f.status, f.status)) }}</td>
+        <td class="px-3 py-2 text-right tabular-nums">{{ "{:,}".format(f.rows_in_sheet) }}</td><td class="px-3 py-2 text-right tabular-nums text-green-700">{{ "{:,}".format(f.get('successful', f.records)) }}</td>
+        <td class="px-3 py-2 text-right tabular-nums text-slate-500">{{ f.ignored }}</td><td class="px-3 py-2 text-right tabular-nums {% if f.failed %}text-red-700 font-semibold{% endif %}">{{ f.failed }}</td><td class="px-3 py-2 text-right tabular-nums {% if f.get('duplicates') %}text-amber-700{% endif %}">{{ f.get('duplicates', 0) }}</td>
+        <td class="px-3 py-2 text-xs text-slate-500 max-w-md"><details><summary class="cursor-pointer select-none">{{ f.note or "details" }}</summary><div class="mt-1">{{ f.get('detected_by', '') }}</div></details></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% if s.unrecognised %}
+<section class="bg-white rounded-lg border border-red-200 mb-4">
+  <div class="px-4 py-3 border-b border-red-200 font-semibold text-red-800">Not recognised</div>
+  <ul class="px-4 py-3 text-[13px] space-y-1">{% for u in s.unrecognised %}<li>{{ u.file }} / {{ u.sheet }}: {{ u.rows }} rows — {{ u.reason }}{% if u.headers %}<div class="text-xs text-slate-500">headers: {{ u.headers|join(', ') }}</div>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}

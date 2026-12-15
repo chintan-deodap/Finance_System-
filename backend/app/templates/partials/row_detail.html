@@ -1,0 +1,29 @@
+<div class="fixed inset-0 bg-black/40 z-40 flex items-start justify-center p-6 overflow-y-auto" onclick="if(event.target===this)this.remove()">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl text-sm">
+    <div class="px-5 py-3 border-b flex items-center gap-3">
+      <div class="font-semibold">{{ row.courier_code }} · <span class="font-mono">{{ row.awb }}</span></div>
+      <span class="text-slate-500">{{ row.service }} · {{ row.leg }} · {{ row.source_file }} / {{ row.source_sheet }} row {{ row.row_no }}</span>
+      {{ row.severity|badge }} {% if row.dispute_type != 'none' %}{{ row.dispute_type|badge("bg-rose-100 text-rose-800") }}{% endif %}
+      {% if saved %}<span class="text-green-700">saved</span>{% endif %}
+      <button class="ml-auto text-slate-500 hover:text-black" onclick="document.getElementById('row-modal').innerHTML=''">✕</button>
+    </div>
+    <div class="px-5 py-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div><div class="text-xs text-slate-500">Booked / volumetric / chargeable</div><div>{{ row.booked_weight_kg|num }} / {{ row.volumetric_kg|num }} / {{ row.chargeable_kg|num }} kg</div></div>
+      <div><div class="text-xs text-slate-500">Expected slab vs billed slab</div><div>{{ row.expected_slab_kg|num }} vs {{ row.billed_slab_kg|num }} kg (+{{ row.weight_overbilled_kg|num }})</div></div>
+      <div><div class="text-xs text-slate-500">Billed / expected / over</div><div>{{ row.billed_amount|inr }} / {{ row.expected_amount|inr }} / <b>{{ row.amount_overbilled|inr }}</b> ({{ row.overcharge_pct|pct }})</div></div>
+      <div><div class="text-xs text-slate-500">Destination</div><div>{{ row.dest_pincode or '' }} {{ row.dest_city or '' }} {{ row.dest_state or '' }} · canonical {{ row.canonical_zone or '–' }}</div></div>
+      <div><div class="text-xs text-slate-500">Billed components</div><div>freight {{ row.billed_freight|num(2) }} · COD {{ row.billed_cod_fee|num(2) }} · RTO {{ row.billed_rto|num(2) }} · fuel {{ row.billed_fuel|num(2) }} · GST {{ row.billed_gst|num(2) }}</div></div>
+      <div><div class="text-xs text-slate-500">Expected components</div><div>freight {{ row.expected_freight|num(2) }} {% for k, v in row.expected_extras.items() %}· {{ k }} {{ v|num(2) }} {% endfor %}</div></div>
+      <div class="md:col-span-2"><div class="text-xs text-slate-500">Flags</div><div>{{ row.flags|flags }} {% if row.notes %}<span class="text-slate-600">{{ row.notes }}</span>{% endif %}</div></div>
+    </div>
+    <form hx-post="/results/row/{{ row.id }}/zone" hx-target="#row-modal" hx-swap="innerHTML" class="px-5 py-2 border-t flex items-center gap-2">
+      <span class="text-xs text-slate-500">Zone: billed <b>{{ row.billed_zone or '–' }}</b>, expected <b>{{ row.expected_zone or '–' }}</b>. Manual override</span>
+      <select name="zone_override" class="border rounded px-2 py-1"><option value="">(none)</option>{% for z in zone_choices %}<option value="{{ z }}" {% if row.zone_override == z %}selected{% endif %}>{{ z }}</option>{% endfor %}</select>
+      <button class="border rounded px-3 py-1 bg-white hover:bg-slate-50">Apply &amp; recompute</button>
+    </form>
+    <div class="px-5 py-3 border-t grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div><div class="text-xs text-slate-500 mb-1">Formula trail (audit)</div><pre class="bg-slate-50 rounded p-2 text-[11px] overflow-auto max-h-80">{{ row.formula|json }}</pre></div>
+      <div><div class="text-xs text-slate-500 mb-1">Original invoice row</div><pre class="bg-slate-50 rounded p-2 text-[11px] overflow-auto max-h-80">{{ row.raw|json }}</pre></div>
+    </div>
+  </div>
+</div>

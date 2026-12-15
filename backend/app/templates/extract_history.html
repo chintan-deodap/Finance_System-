@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "partials/ui.html" as ui %}
+{% block content %}
+{% set base = "/extract/history" %}
+{% call ui.page_header("Upload History", "Every invoice file uploaded for extraction, with the courier detected and how many rows were extracted, ignored or failed. Files can be downloaded again at any time.") %}
+  <div class="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-[13px]" role="tablist">
+    <a role="tab" href="{{ base }}?{{ qs({'courier': params.courier}) }}" class="px-3 py-1 rounded {% if view != 'runs' %}bg-blue-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}" {% if view != 'runs' %}aria-selected="true"{% endif %}>Files</a>
+    <a role="tab" href="{{ base }}?{{ qs({'view': 'runs', 'courier': params.courier}) }}" class="px-3 py-1 rounded {% if view == 'runs' %}bg-blue-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}" {% if view == 'runs' %}aria-selected="true"{% endif %}>Runs</a>
+  </div>
+  <a href="/extract" class="text-[13px] px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700">+ New extraction</a>
+{% endcall %}
+
+{% if view == 'runs' %}
+  <form method="get" action="{{ base }}" class="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+    <input type="hidden" name="view" value="runs">
+    <label for="courier" class="text-slate-600">Courier</label>
+    <select id="courier" name="courier" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white" onchange="this.form.submit()"><option value="">All couriers</option>{% for code, name in couriers %}<option value="{{ code }}" {% if params.courier == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <span class="text-slate-500 ml-2">{{ tp.total }} run(s)</span>
+  </form>
+  <div class="space-y-3">
+    {% for j in jobs %}{% with open_details=False %}{% include "partials/extract_job_card.html" %}{% endwith %}
+    {% else %}<div class="bg-white rounded-lg border border-slate-200 p-8 text-center text-slate-500">No extraction runs yet. <a class="text-blue-700 underline" href="/extract">Upload invoices</a>.</div>{% endfor %}
+  </div>
+  {% if tp.pages > 1 %}<div class="mt-3 bg-white rounded-lg border border-slate-200">{{ ui.pager(tp, base, params, "runs") }}</div>{% endif %}
+{% else %}
+<section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+  <form method="get" action="{{ base }}" class="px-3 py-3 border-b border-slate-200 flex flex-wrap items-end gap-2 text-[13px]" role="search">
+    <input type="hidden" name="sort" value="{{ params.sort }}"><input type="hidden" name="dir" value="{{ params.dir }}"><input type="hidden" name="per" value="{{ tp.per }}">
+    <div class="relative grow sm:grow-0">
+      <label for="q" class="sr-only">Search</label>
+      <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 21l-4.3-4.3M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+      <input id="q" name="q" value="{{ params.q }}" placeholder="Search file, courier, run…" class="w-full sm:w-64 border border-slate-300 rounded-md pl-8 pr-2 py-1.5">
+    </div>
+    <div><label for="courier" class="block text-[11px] text-slate-500 mb-0.5">Courier</label>
+      <select id="courier" name="courier" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white"><option value="">All couriers</option>{% for code, name in couriers %}<option value="{{ code }}" {% if params.courier == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    <div><label for="status" class="block text-[11px] text-slate-500 mb-0.5">Status</label>
+      <select id="status" name="status" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white"><option value="">Any status</option>{% for st in statuses %}<option value="{{ st }}" {% if params.status == st %}selected{% endif %}>{{ {"ok": "OK", "failed rows": "Has failed rows", "unrecognised": "Not recognised", "skipped": "Skipped (duplicate file)", "processing": "Processing", "failed": "Failed"}[st] }}</option>{% endfor %}</select></div>
+    <div><label for="date_from" class="block text-[11px] text-slate-500 mb-0.5">From</label><input id="date_from" type="date" name="date_from" value="{{ params.date_from }}" class="border border-slate-300 rounded-md px-2 py-1"></div>
+    <div><label for="date_to" class="block text-[11px] text-slate-500 mb-0.5">To</label><input id="date_to" type="date" name="date_to" value="{{ params.date_to }}" class="border border-slate-300 rounded-md px-2 py-1"></div>
+    <button class="rounded-md bg-slate-800 text-white px-3 py-1.5 hover:bg-slate-700">Apply</button>
+    {% if params.q or params.courier or params.status or params.date_from or params.date_to %}<a href="{{ base }}" class="px-2 py-1.5 text-blue-700 hover:underline">Reset</a>{% endif %}
+    <span class="ml-auto text-xs text-slate-500 self-center">{{ job_count }} extraction run(s)</span>
+  </form>
+  <div class="overflow-x-auto">
+  <table class="w-full text-[13px]">
+    <thead class="bg-slate-50 text-[11px] text-slate-500 uppercase tracking-wide"><tr>
+      {{ ui.sort_th("Uploaded", "date", base, params, cls="pl-4") }}
+      {{ ui.sort_th("Original filename", "file", base, params) }}
+      {{ ui.sort_th("Detected courier", "courier", base, params) }}
+      {{ ui.sort_th("Rows", "rows", base, params, "right") }}
+      {{ ui.sort_th("Successful", "successful", base, params, "right") }}
+      {{ ui.sort_th("Ignored", "ignored", base, params, "right") }}
+      {{ ui.sort_th("Failed", "failed", base, params, "right") }}
+      <th scope="col" class="px-3 py-2 font-medium text-left">Status</th>
+      <th scope="col" class="px-3 py-2 font-medium text-left">Run</th>
+      <th scope="col" class="px-3 py-2 font-medium text-right pr-4">Download</th>
+    </tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for r in tp.rows %}
+      <tr class="align-top hover:bg-slate-50/60">
+        <td class="pl-4 pr-3 py-2 whitespace-nowrap text-slate-700">{{ r.created|when }}</td>
+        <td class="px-3 py-2"><div class="font-medium text-slate-900 break-all">{{ r.file }}</div>{% if r.sheet %}<div class="text-[11px] text-slate-500">sheet: {{ r.sheet }}</div>{% endif %}{% if r.note and r.status != 'ok' %}<div class="text-[11px] text-slate-500">{{ r.note }}</div>{% endif %}</td>
+        <td class="px-3 py-2">{% if r.courier_name and r.courier_name != '—' %}{{ r.courier_name }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+        <td class="px-3 py-2 text-right tabular-nums text-slate-600">{{ "{:,}".format(r.rows) }}</td>
+        <td class="px-3 py-2 text-right tabular-nums font-medium text-green-700">{{ "{:,}".format(r.successful) }}</td>
+        <td class="px-3 py-2 text-right tabular-nums text-slate-500">{{ "{:,}".format(r.ignored) }}</td>
+        <td class="px-3 py-2 text-right tabular-nums {% if r.failed %}text-red-700 font-semibold{% else %}text-slate-500{% endif %}">{{ "{:,}".format(r.failed) }}</td>
+        <td class="px-3 py-2">{{ ui.pill(r.status) }}{% if r.duplicates %}<div class="text-[11px] text-amber-700 mt-0.5">{{ r.duplicates }} duplicate line(s) removed</div>{% endif %}</td>
+        <td class="px-3 py-2 whitespace-nowrap text-xs"><a class="font-mono text-blue-700 hover:underline" href="/extract/jobs/{{ r.job_id }}">{{ r.job_id }}</a>
+          {% if r.inputs_unchanged %}<span class="text-green-700" title="SHA-256 of the uploaded file re-checked after extraction">✓<span class="sr-only"> originals unchanged</span></span>{% endif %}
+          {% if r.reextraction %}<div class="text-[11px] text-blue-700">re-extraction</div>{% endif %}
+          {% if r.get('skipped_job') %}<div class="text-[11px]">see <a class="font-mono text-blue-700 hover:underline" href="/extract/jobs/{{ r.skipped_job }}">{{ r.skipped_job }}</a></div>{% endif %}</td>
+        <td class="pr-4 pl-3 py-2 text-right whitespace-nowrap">{% if r.download %}{{ ui.btn("/extract/jobs/" ~ r.job_id ~ "/download/" ~ r.download, "Excel", small=True, title=r.download) }}{% else %}<span class="text-xs text-slate-400">—</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="px-4 py-10 text-center text-slate-500">{% if job_count %}No uploads match these filters.{% else %}No uploads yet. <a class="text-blue-700 underline" href="/extract">Upload courier invoices</a>.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ ui.pager(tp, base, params, "file(s)") }}
+  <div class="px-4 py-2 border-t border-slate-200 text-[11px] text-slate-500">✓ = original file unchanged (SHA-256 re-checked after extraction). “Excel” downloads that courier's extracted file from the run; open the run for the combined workbook and ZIP.</div>
+</section>
+{% endif %}
+{% endblock %}

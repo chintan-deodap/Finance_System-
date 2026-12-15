@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "partials/ui.html" as ui %}
+{% block content %}
+{% call ui.page_header("Extraction run", "Started " ~ (s.get('created')|when) ~ " · " ~ (s.get('inputs', [])|length) ~ " file(s)") %}
+  <span class="font-mono text-xs text-slate-500 bg-white border border-slate-200 rounded px-2 py-1">{{ job_id }}</span>
+  <a href="/extract/history?view=runs" class="text-[13px] px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">Upload history</a>
+  <a href="/extract" class="text-[13px] px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700">New upload</a>
+{% endcall %}
+<div id="job" hx-get="/extract/jobs/{{ job_id }}/status" hx-trigger="load" hx-swap="innerHTML">
+  <div class="bg-white rounded-lg border border-slate-200 p-5 text-slate-500 text-[13px]">Loading…</div>
+</div>
+{% endblock %}
