@@ -230,6 +230,35 @@ def test_conflicting_saves_are_refused_and_nothing_partial_is_saved(db, app_clie
     assert all(x["key"] != "REQ-1" for x in a.get("/api/records").json()["records"])
 
 
+def test_a_new_dispute_may_not_repeat_awbs_of_another_one(db, app_client, people):
+    lae = _client("lae@example.com", "lae-123456")
+    f = _upload(lae, "dispute_file", "dispute.xlsx")
+    assert _save(lae, {"kind": "weight_dispute", "key": "WD-SR-DIPL-SEP26-01", "base": 0, "data": _dispute(file=f)}).status_code == 200
+    # same courier, one AWB again (other case / spaces): refused, nothing saved
+    again = _dispute("WD-SR-DIPL-SEP26-02", file=f, awbs=["X9", " a2 "])
+    r = _save(lae, {"kind": "weight_dispute", "key": again["id"], "base": 0, "data": again})
+    assert r.status_code == 422 and "already in weight dispute WD-SR-DIPL-SEP26-01" in r.json()["detail"] and "A2" in r.json()["detail"]
+    # other AWBs, another courier, or a refund claim on the same AWBs: allowed
+    assert _save(lae, {"kind": "weight_dispute", "key": again["id"], "base": 0, "data": {**again, "awbs": ["X9"]}}).status_code == 200
+    other = _dispute("WD-DT-DIPL-SEP26-01", file=f, cr="DT")
+    assert _save(lae, {"kind": "weight_dispute", "key": other["id"], "base": 0, "data": other}).status_code == 200
+    rf = _dispute("RF-SR-DIPL-SEP26-01", file=f, mod="rf", rtype="Lost")
+    assert _save(lae, {"kind": "refund", "key": rf["id"], "base": 0, "data": rf}).status_code == 200
+    # the first dispute can still be edited (the rule is for new ones)
+    assert _save(lae, {"kind": "weight_dispute", "key": "WD-SR-DIPL-SEP26-01", "base": 1, "data": _dispute(file=f, rem="checked")}).status_code == 200
+
+
+def test_new_payment_request_needs_a_company_but_an_old_one_can_still_be_paid(db, app_client, people):
+    a = _client("admin@example.com", "admin123")
+    req = {"id": "REQ-DT--2612-01", "cr": "DT", "co": "", "d": "15 Dec 2026", "by": "A", "inv": ["INV1"], "note": "", "st": "Pending", "pay": ""}
+    r = _save(a, {"kind": "payment_request", "key": req["id"], "base": 0, "data": req})
+    assert r.status_code == 422 and "company" in r.json()["detail"]
+    # a request saved before this rule (no company) can still move to Paid
+    db.add(FinanceRecord(kind="payment_request", key=req["id"], data=req, courier="DT", company="", status="Pending", version=1))
+    db.commit()
+    assert _save(a, {"kind": "payment_request", "key": req["id"], "base": 1, "data": {**req, "st": "Paid", "pay": "PAY-1"}}).status_code == 200
+
+
 def test_viewer_reads_but_cannot_save_or_upload(db, app_client, people):
     v = _client("viewer@example.com", "view-123456")
     assert v.get("/api/records").status_code == 200

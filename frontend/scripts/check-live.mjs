@@ -270,6 +270,39 @@ rm.applyRecords(d3, [
 check('loading records: newest payment first, removed ones left out, settings and invoice states laid over',
   d3.pays.map((p) => p.id).join() === 'P-new,P-old' && d3.tds === 1 && d3.inv[1].co === 'GPPL' && d3.inv[1].paid === 50 && d3.inv[0].co === '');
 
+// ---- an invoice reload right after an edit keeps the edit until it is saved (company, request, remark) ----
+const lrec = await server.ssrLoadModule('/src/live/LiveRecords.tsx');
+lrec.recordsState.loaded = true;
+lrec.recordsState.saved.clear();
+lrec.recordsState.pristine.clear();
+const fresh = () => [{ id: 'I1', paid: 0, st: 'New', co: '', acct: '' }, { id: 'I2', paid: 0, st: 'New', co: '', acct: '' }, { id: 'I3', paid: 0, st: 'New', co: '', acct: '' }];
+const dr = { inv: fresh() };
+lrec.withSavedInvoiceState(dr); // as delivered: nothing to keep
+lrec.recordsState.saved.set(rm.recKey('invoice_state', 'I2'), { kind: 'invoice_state', key: 'I2', data: rm.invoiceState({ ...dr.inv[1], co: 'DIPL', acct: 'A2' }) });
+lrec.withSavedInvoiceState(dr); // the saved company of I2 laid over
+dr.inv[0].co = 'GPPL'; dr.inv[0].acct = 'A1'; // edited just now, save not run yet
+const keep = lrec.unsavedInvoiceStates(dr.inv);
+check('an edit not saved yet is found; a saved or untouched invoice is not', [...keep.keys()].join() === 'I1', [...keep.keys()].join());
+dr.inv = fresh(); // the invoice list comes back from the backend
+lrec.withSavedInvoiceState(dr, keep);
+check('after the reload the unsaved edit and the saved state are both there', dr.inv[0].co === 'GPPL' && dr.inv[0].acct === 'A1' && dr.inv[1].co === 'DIPL' && dr.inv[2].co === '');
+check('the kept edit is still sent by the next save', rm.diffRecords(lrec.recordsState.saved, new Map(), rm.toRecordMap({ ...mkData(), inv: dr.inv }, lrec.recordsState.pristine, lrec.recordsState.saved)).some((c) => c.key === 'I1' && c.data.co === 'GPPL'));
+lrec.recordsState.loaded = false;
+lrec.recordsState.saved.clear();
+
+// ---- payment requests need the invoice's company (Month Register bulk request) ----
+const acts = await server.ssrLoadModule('/src/store/actions.ts');
+const rq = { inv: [{ id: 'A', cr: 'DT', co: 'DIPL', st: 'New', act: [] }, { id: 'B', cr: 'DT', co: '', st: 'New', act: [] }], reqs: [], couriers: { DT: { n: 'DTDC' } }, audit: [], notes: [] };
+check('an invoice without company cannot be requested, and is reported', acts.requestable(rq, ['A', 'B']).map((i) => i.id).join() === 'A' && acts.missingCompany(rq, ['A', 'B']).map((i) => i.id).join() === 'B');
+
+// ---- a new dispute may not repeat AWBs of another dispute of the same courier ----
+const dm = await server.ssrLoadModule('/src/screens/disputes/disputeModel.ts');
+const dd = { wds: [{ id: 'WD-DT-1', cr: 'DT', awbs: ['7D1', '7D2'] }, { id: 'WD-SR-1', cr: 'SR', awbs: ['7D9'] }], rfs: [{ id: 'RF-DT-1', cr: 'DT', awbs: ['7D5'] }] };
+const form = (cr, mod, awbs) => ({ cr, mod, real: { sheets: [{ awbs }] } });
+check('repeated AWB of the same courier is refused with the other dispute named', /WD-DT-1/.test(dm.duplicateAwbError(dd, form('DT', 'wd', ['x', ' 7d2 ']))));
+check('other courier, new AWBs, or a refund claim on a disputed AWB are allowed', !dm.duplicateAwbError(dd, form('SR', 'wd', ['7D1'])) && !dm.duplicateAwbError(dd, form('DT', 'wd', ['7D3'])) && !dm.duplicateAwbError(dd, form('DT', 'rf', ['7D1'])));
+check('a refund claim may not repeat an AWB of another refund claim', /RF-DT-1/.test(dm.duplicateAwbError(dd, form('DT', 'rf', ['7D5']))));
+
 // ---- courier rate cards as shown on Courier Rates ----
 const lrt = await server.ssrLoadModule('/src/screens/live/LiveRates.tsx');
 const zs = lrt.zoneText('weight_slabs', { slabs: [{ up_to: 0.5, charge: 30 }, { up_to: 1, charge: 50 }], per_kg_after: 40 });

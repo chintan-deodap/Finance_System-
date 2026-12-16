@@ -14,7 +14,7 @@ import { useData } from '../store/data';
 import { useUi } from '../store/ui';
 import { useLive } from './LiveProvider';
 import { latestMonth, toAppAudit, toAppInvoices, toAppUploads } from './liveModel';
-import { withSavedInvoiceState } from './LiveRecords';
+import { unsavedInvoiceStates, withSavedInvoiceState } from './LiveRecords';
 
 export function LiveDataSync() {
   const live = useLive();
@@ -42,8 +42,9 @@ export function LiveDataSync() {
       if (mine !== seq.current) return;
       update((d) => {
         if (inv.status === 'fulfilled') {
+          const unsaved = unsavedInvoiceStates(d.inv); // an edit made a moment ago whose save has not run yet
           d.inv = toAppInvoices(inv.value.rows, d.couriers);
-          withSavedInvoiceState(d); // payments, deductions, company and remarks saved in the backend
+          withSavedInvoiceState(d, unsaved); // payments, deductions, company and remarks saved in the backend
         } else if (!signedIn) d.inv = [];
         d.uploads = hist.status === 'fulfilled' ? toAppUploads(hist.value.rows) : signedIn ? d.uploads : [];
         d.audit = aud.status === 'fulfilled' ? toAppAudit(aud.value.rows) : [];

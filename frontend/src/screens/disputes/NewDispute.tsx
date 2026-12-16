@@ -12,7 +12,7 @@ import { useData } from '../../store/data';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
 import type { DisputeModule } from '../../types';
-import { afterRead, createDispute, createError, createSplit, mkWdId, newWdForm, newWdView, realColumns, REFUND_TYPES, splitPlan, type NewWdForm } from './disputeModel';
+import { afterRead, createDispute, createError, createSplit, duplicateAwbError, mkWdId, newWdForm, newWdView, realColumns, REFUND_TYPES, splitPlan, type NewWdForm } from './disputeModel';
 
 export function NewDispute({ mod }: { mod: DisputeModule }) {
   const loc = useLocation();
@@ -66,7 +66,7 @@ function Form({ mod }: { mod: DisputeModule }) {
     if (n.real) up({ real: { ...n.real, col: c }, amt: '' });
   };
   const create = () => {
-    const err = createError(n);
+    const err = createError(n) || duplicateAwbError(data, n);
     if (err) return up({ err });
     const id = mkWdId(data, n.cr, n.co, n.m, n.mod);
     update((d) => createDispute(d, me, n));
@@ -74,6 +74,8 @@ function Form({ mod }: { mod: DisputeModule }) {
     toast((isR ? 'Refund claim ' : 'Dispute ') + id + ' created');
   };
   const split = () => {
+    const dup = duplicateAwbError(data, n);
+    if (dup) return up({ err: dup });
     const plan = splitPlan(data, n);
     update((d) => createSplit(d, me, n));
     nav(disputePath({ id: plan.open, mod: 'wd' }));

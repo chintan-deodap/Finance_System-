@@ -13,7 +13,7 @@ import { api, ApiError } from '../api/client';
 import { useData } from '../store/data';
 import { useUi } from '../store/ui';
 import { useLive } from './LiveProvider';
-import { applyInvoiceStates, applyRecords, diffRecords, invoiceState, rememberDefaultSettings, rememberSaved, toRecordMap, type RecMap } from './recordsModel';
+import { applyInvoiceStates, applyRecords, diffRecords, invoiceState, recKey, rememberDefaultSettings, rememberSaved, toRecordMap, type RecMap } from './recordsModel';
 
 /** Shared with LiveData.tsx: the saved records, their versions, and each invoice's state as the backend delivered it. */
 export const recordsState = {
@@ -70,7 +70,10 @@ export function LiveRecords() {
       });
       return;
     }
-    if (!recordsState.saving) void load();
+    if (recordsState.saving) return;
+    // A change made just before the page change (its save waits 250 ms) is saved first, not overwritten by the load.
+    const unsavedChanges = recordsState.loaded && canWrite && diffRecords(recordsState.saved, recordsState.versions, toRecordMap(latest.current, recordsState.pristine, recordsState.saved)).length > 0;
+    void (unsavedChanges ? save() : load());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.demo, live.ready, live.user?.id, pathname]);
 
@@ -114,9 +117,32 @@ export function LiveRecords() {
   return null;
 }
 
-/** For LiveData.tsx: remember the invoice states as delivered, then lay the saved ones over them (recipe helper). */
-export function withSavedInvoiceState(d: Parameters<typeof applyInvoiceStates>[0]) {
+type AppDataDraft = Parameters<typeof applyInvoiceStates>[0];
+
+/**
+ * Invoice states changed in the app but not saved yet: different from their saved record, or (with no record yet)
+ * from the state the backend delivered. The save runs a moment after a change; an invoice reload in between must
+ * keep these, or the change (company, payment request, remark…) is silently lost.
+ */
+export function unsavedInvoiceStates(inv: AppDataDraft['inv']): Map<string, Record<string, unknown>> {
+  const out = new Map<string, Record<string, unknown>>();
+  if (!recordsState.loaded) return out;
+  inv.forEach((i) => {
+    const now = invoiceState(i);
+    const saved = recordsState.saved.get(recKey('invoice_state', i.id));
+    const base = saved ? JSON.stringify(saved.data) : recordsState.pristine.get(i.id);
+    if (base !== undefined && base !== JSON.stringify(now)) out.set(i.id, now);
+  });
+  return out;
+}
+
+/**
+ * For LiveData.tsx: remember the invoice states as delivered, lay the saved ones over them, then the edits not
+ * saved yet (`unsaved`, taken from the invoices before the reload) so the next save still sends them (recipe helper).
+ */
+export function withSavedInvoiceState(d: AppDataDraft, unsaved?: Map<string, Record<string, unknown>>) {
   recordsState.pristine.clear();
   d.inv.forEach((i) => recordsState.pristine.set(i.id, JSON.stringify(invoiceState(i))));
   applyInvoiceStates(d, recordsState.saved.values());
+  if (unsaved?.size) applyInvoiceStates(d, [...unsaved].map(([key, data]) => ({ kind: 'invoice_state', key, data })));
 }

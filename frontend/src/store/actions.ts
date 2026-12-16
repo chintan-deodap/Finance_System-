@@ -8,9 +8,13 @@ import type { AppData, Invoice, InvoiceFiles } from '../types';
 import { log, note } from './audit';
 import { reqOf } from './selectors';
 
-/** Invoices among `ids` that can still be requested: New and not already requested. */
+/** Invoices that can get a payment request: New, not requested yet, and with a company (the request is per company). */
 export const requestable = (d: AppData, ids: string[]) =>
-  ids.map((k) => d.inv.find((i) => i.id === k)).filter((i): i is Invoice => !!i && i.st === 'New' && !reqOf(d, i));
+  ids.map((k) => d.inv.find((i) => i.id === k)).filter((i): i is Invoice => !!i && i.st === 'New' && !reqOf(d, i) && !!i.co);
+
+/** Selected New invoices that cannot be requested because their company is not set yet. */
+export const missingCompany = (d: AppData, ids: string[]) =>
+  ids.map((k) => d.inv.find((i) => i.id === k)).filter((i): i is Invoice => !!i && i.st === 'New' && !reqOf(d, i) && !i.co);
 
 /** How many payment requests requestPay would create (one per courier + company). */
 export const requestCount = (d: AppData, ids: string[]) => new Set(requestable(d, ids).map((i) => i.cr + '|' + i.co)).size;

@@ -188,6 +188,31 @@ def _check_dispute(c: Change, before: dict[str, Any] | None, db: Session, user: 
             e.append("your role may not create disputes or refund claims (Settings > Roles: Upload-Edit)")
         if real_files and not (d.get("files") or {}).get("file"):
             e.append("the dispute Excel file must be attached")
+        clash = _awbs_already_claimed(db, c.kind, c.key, d)
+        if clash:
+            other, awbs = clash
+            what = "refund claim" if c.kind == "refund" else "weight dispute"
+            e.append(f"{len(awbs)} AWB{'s are' if len(awbs) > 1 else ' is'} already in {what} {other} (for example {awbs[0]}): "
+                     f"take {'them' if len(awbs) > 1 else 'it'} out of the file, or add to {other} instead")
+
+
+def _norm_awbs(values: Any) -> set[str]:
+    return {str(a).strip().upper() for a in (values or []) if str(a).strip()} if isinstance(values, list) else set()
+
+
+def _awbs_already_claimed(db: Session, kind: str, key: str, d: dict[str, Any]) -> tuple[str, list[str]] | None:
+    """A new dispute / refund claim may not repeat AWBs of another one of the same kind and courier (it would claim the
+    same money twice). A weight dispute and a refund claim on one AWB are different claims and stay allowed."""
+    awbs = _norm_awbs(d.get("awbs"))
+    if not awbs:
+        return None
+    others = db.scalars(select(FinanceRecord).where(FinanceRecord.kind == kind, FinanceRecord.deleted.is_(False),
+                                                    FinanceRecord.key != key, FinanceRecord.courier == d.get("cr")).order_by(FinanceRecord.id))
+    for o in others:
+        same = awbs & _norm_awbs((o.data or {}).get("awbs"))
+        if same:
+            return o.key, sorted(same)
+    return None
 
 
 def _check_payment(c: Change, before: dict[str, Any] | None, db: Session, user: User | None) -> None:
@@ -225,8 +250,10 @@ def _check_invoice_state(c: Change) -> None:
             e.append(f"{k} must be a list")
 
 
-def _check_request(c: Change) -> None:
+def _check_request(c: Change, before: dict[str, Any] | None = None) -> None:
     d, e = c.data or {}, c.errors
+    if before is None and not str(d.get("co") or "").strip():
+        e.append("set the invoice's company before requesting payment")  # new requests only: older ones can still be paid
     if d.get("id") != c.key:
         e.append("id does not match the record key")
     if d.get("st") not in REQUEST_STATUSES:
@@ -384,7 +411,7 @@ def save_changes(db: Session, user: User | None, raw: list[dict[str, Any]], requ
         elif c.kind == "invoice_state":
             _check_invoice_state(c)
         elif c.kind == "payment_request":
-            _check_request(c)
+            _check_request(c, before)
         elif c.kind == "setting":
             _check_setting(c, user)
         missing = [u for u in _files(c.data) if u not in uploads]

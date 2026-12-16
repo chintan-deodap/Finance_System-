@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { DEFAULT_MONTH, MS } from '../lib/calendar';
 import type { Role } from './permissions';
 import { newDashFilter, type DashFilter } from '../screens/dashboard/dashModel';
@@ -92,19 +92,20 @@ export function UiProvider({ children, start }: { children: ReactNode; start?: P
     return () => window.clearTimeout(id);
   }, [state.toast, state.toastSeq]);
 
-  const toast = useCallback((text: string) => dispatch({ type: 'toast', text }), []);
-  const api = useMemo<UiApi>(
+  // The actions never change (dispatch is stable): a component that lists one in an effect's dependencies must not
+  // rerun that effect on every toast or month change (that reloaded the invoices and dropped an unsaved edit).
+  const actions = useMemo(
     () => ({
-      state,
       toggleTheme: () => dispatch({ type: 'toggleTheme' }),
-      setRole: (role) => dispatch({ type: 'setRole', role }),
-      setDash: (patch) => dispatch({ type: 'setDash', patch }),
-      setMonth: (month) => dispatch({ type: 'setMonth', month }),
-      setRange: (range) => dispatch({ type: 'setRange', range }),
-      toast,
+      setRole: (role: Role) => dispatch({ type: 'setRole', role }),
+      setDash: (patch: Partial<DashFilter>) => dispatch({ type: 'setDash', patch }),
+      setMonth: (month: string) => dispatch({ type: 'setMonth', month }),
+      setRange: (range: DateRange) => dispatch({ type: 'setRange', range }),
+      toast: (text: string) => dispatch({ type: 'toast', text }),
     }),
-    [state, toast],
+    [],
   );
+  const api = useMemo<UiApi>(() => ({ state, ...actions }), [state, actions]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 

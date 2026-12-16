@@ -8,7 +8,7 @@ import { useExport } from '../../hooks/useExport';
 import { courierTint, pill } from '../../lib/colors';
 import { fyOf } from '../../lib/calendar';
 import { disputePath, invoicePath, type PayIntent } from '../../lib/paths';
-import { addBulkRemark, requestCount, requestPay } from '../../store/actions';
+import { addBulkRemark, missingCompany, requestCount, requestPay } from '../../store/actions';
 import { useData } from '../../store/data';
 import { mailMark } from '../../store/selectors';
 import { useSession } from '../../store/session';
@@ -59,9 +59,11 @@ export function MonthRegister() {
   const onRequest = () => {
     if (!ids.length) return setWarn('Select the invoices to request payment for.');
     const n = requestCount(data, ids);
+    const noCo = missingCompany(data, ids).length;
     if (n) update((d) => void requestPay(d, me, ids));
     setSel({});
-    setWarn(n ? '' : 'The selected invoices are already requested or paid.');
+    const coWarn = noCo ? noCo + ' selected invoice' + (noCo > 1 ? 's have' : ' has') + ' no company yet: open ' + (noCo > 1 ? 'each one' : 'it') + ' and set the company first.' : '';
+    setWarn(n ? coWarn : coWarn || 'The selected invoices are already requested or paid.');
     if (n) toast(n + ' payment request' + (n > 1 ? 's' : '') + ' created · payment pending');
   };
   const onPay = () => {

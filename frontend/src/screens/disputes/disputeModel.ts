@@ -245,6 +245,26 @@ export function createError(n: NewWdForm) {
   return '';
 }
 
+/**
+ * Real data: AWBs of the chosen file already in another dispute (or, for a refund, another refund claim) of the same
+ * courier. The backend refuses those too: the same money would be claimed twice.
+ */
+export function duplicateAwbError(d: AppData, n: NewWdForm): string {
+  if (!n.real) return '';
+  const mine = new Set(n.real.sheets.flatMap((x) => x.awbs).map((a) => String(a).trim().toUpperCase()).filter(Boolean));
+  if (!mine.size) return '';
+  const list = (n.mod === 'rf' ? d.rfs : d.wds) as Dispute[];
+  for (const w of list) {
+    if (w.cr !== n.cr) continue;
+    const same = (w.awbs ?? []).map((a) => String(a).trim().toUpperCase()).filter((a) => mine.has(a));
+    if (same.length) {
+      return same.length + (same.length > 1 ? ' AWBs are' : ' AWB is') + ' already in ' + (n.mod === 'rf' ? 'refund claim ' : 'dispute ') + w.id +
+        ' (for example ' + same[0] + '). Take ' + (same.length > 1 ? 'them' : 'it') + ' out of the file, or add to ' + w.id + ' instead.';
+    }
+  }
+  return '';
+}
+
 /** Create one dispute / refund claim (recipe). Returns nothing; the id is newWdView().idT. */
 export function createDispute(d: AppData, me: string, n: NewWdForm) {
   const isR = n.mod === 'rf';
